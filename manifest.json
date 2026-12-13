@@ -1,0 +1,26 @@
+{
+  "name": "ENGINE EVOLUTION - Motor Geliştirme & Sürüş Simülatörü",
+  "short_name": "Engine Evo",
+  "description": "Gerçek otomobil motorları, dinamometre, turbo modifikasyonları ve sürüş fiziği içeren profesyonel mobil motor geliştirme simülatörü.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0d10",
+  "theme_color": "#0d0f12",
+  "categories": ["games", "simulation"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%230d0f12'/%3E%3Crect x='10' y='10' width='172' height='172' rx='34' fill='none' stroke='%23ff5500' stroke-width='7'/%3E%3Cpath d='M45 78h22l10-15h42l13 15h15v48h-20l-11 13H72l-11-13H45z' fill='%23232830' stroke='%23ff5500' stroke-width='6'/%3E%3Ccircle cx='80' cy='102' r='13' fill='%23ff5500'/%3E%3Ccircle cx='114' cy='102' r='13' fill='%23e63946'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230d0f12'/%3E%3Crect x='24' y='24' width='464' height='464' rx='92' fill='none' stroke='%23ff5500' stroke-width='16'/%3E%3Cpath d='M120 210h60l25-40h110l35 40h42v130h-55l-30 35H190l-30-35h-40z' fill='%23232830' stroke='%23ff5500' stroke-width='14'/%3E%3Ccircle cx='215' cy='275' r='34' fill='%23ff5500'/%3E%3Ccircle cx='305' cy='275' r='34' fill='%23e63946'/%3E%3C/svg%3E",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
