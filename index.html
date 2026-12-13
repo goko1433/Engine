@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Engine Evolution" />
+  <meta name="theme-color" content="#0d0f12" />
+  <meta name="description" content="Engine Evolution - Profesyonel Otomobil Motor Geliştirme ve Sürüş Simülatörü" />
+
+  <title>ENGINE EVOLUTION | Motor Geliştirme & Sürüş Simülatörü</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230d0f12'/%3E%3Crect x='24' y='24' width='464' height='464' rx='92' fill='none' stroke='%23ff5500' stroke-width='16'/%3E%3Cpath d='M120 210h60l25-40h110l35 40h42v130h-55l-30 35H190l-30-35h-40z' fill='%23232830' stroke='%23ff5500' stroke-width='14'/%3E%3Ccircle cx='215' cy='275' r='34' fill='%23ff5500'/%3E%3Ccircle cx='305' cy='275' r='34' fill='%23e63946'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- ÜST DURUM ÇUBUĞU -->
+    <header class="top-bar">
+      <div class="brand-area">
+        <div class="brand-badge">EE</div>
+        <div class="brand-text">
+          <h1>ENGINE EVOLUTION</h1>
+          <span id="headerEngineName">Audi 1.5 TFSI (150 HP)</span>
+        </div>
+      </div>
+
+      <div class="top-stats">
+        <div class="stat-pill money-pill" title="Bütçe">
+          <span class="pill-label">BAKİYE</span>
+          <span id="uiMoney" class="pill-value">15.000 ₺</span>
+        </div>
+        <div class="stat-pill km-pill" title="Toplam Kilometre">
+          <span class="pill-label">KM</span>
+          <span id="uiOdometer" class="pill-value">0.0</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btnAudioToggle" class="icon-btn" aria-label="Sesi Aç/Kapat" title="Motor Sesi">
+          <span id="audioIcon">🔇</span>
+        </button>
+        <button id="btnAdminOpen" class="icon-btn admin-trigger" aria-label="Admin Panel" title="Yönetici Paneli">
+          <span>⚙️</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- BİLDİRİM / TOAST ALANI -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- ANA İÇERİK ALANI -->
+    <main class="main-viewport">
+      <!-- 1. ANA GARAJ EKRANI -->
+      <section id="screen-garage" class="screen active">
+        <div class="garage-grid">
+          <!-- 3D / İNTERAKTİF MOTOR GÖRÜNTÜLEYİCİ -->
+          <div class="card engine-viewport-card">
+            <div class="card-header">
+              <div>
+                <span class="eyebrow" id="garageEngineBrand">AUDI AG • EA211 EVO</span>
+                <h2 id="garageEngineTitle">1.5 TFSI 150 HP</h2>
+              </div>
+              <div class="stage-badge" id="garageStageBadge">STOCK</div>
+            </div>
+
+            <div class="canvas-wrapper" id="engineCanvasWrapper">
+              <canvas id="engine3dCanvas"></canvas>
+              <div class="canvas-hud-top">
+                <span class="hud-chip" id="hudLayoutTag">I4 TURBO</span>
+                <span class="hud-chip" id="hudBoostTag">0.85 BAR</span>
+                <span class="hud-chip" id="hudTempTag">88°C</span>
+              </div>
+              <div class="canvas-controls">
+                <button id="btnEngineStart" class="btn btn-primary btn-sm">🔑 ÇALIŞTIR</button>
+                <button id="btnRevPulse" class="btn btn-accent btn-sm">⚡ GAZ VER</button>
+                <button id="btnExplodeView" class="btn btn-ghost btn-sm">🔍 PARÇA GÖRÜNÜMÜ</button>
+                <button id="btnResetView" class="btn btn-ghost btn-sm">⟲ SIFIRLA</button>
+              </div>
+              <div class="zoom-bar">
+                <span>−</span>
+                <input type="range" id="engineZoomSlider" min="0.65" max="1.65" step="0.05" value="1" />
+                <span>+</span>
+              </div>
+            </div>
+
+            <div class="garage-telemetry-strip">
+              <div class="tele-box">
+                <span class="tele-lbl">GÜÇ</span>
+                <strong id="statHp" class="tele-val text-orange">150 HP</strong>
+              </div>
+              <div class="tele-box">
+                <span class="tele-lbl">TORK</span>
+                <strong id="statTorque" class="tele-val">250 Nm</strong>
+              </div>
+              <div class="tele-box">
+                <span class="tele-lbl">MAX HIZ</span>
+                <strong id="statTopSpeed" class="tele-val">228 km/h</strong>
+              </div>
+              <div class="tele-box">
+                <span class="tele-lbl">0-100 KM/H</span>
+                <strong id="statZeroHundred" class="tele-val">8.4 sn</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- DURUM, BAKIM & LABORATUVAR ÖZETİ -->
+          <div class="card status-card">
+            <div class="card-header">
+              <h3>MOTOR DURUMU & MÜHENDİSLİK</h3>
+              <span class="sub-tag" id="prestigeBadge">PRESTİJ SV. 0</span>
+            </div>
+
+            <div class="progress-group">
+              <div class="progress-item">
+                <div class="progress-meta">
+                  <span>Motor Dayanıklılığı / Sağlığı</span>
+                  <strong id="valHealth">100%</strong>
+                </div>
+                <div class="progress-track">
+                  <div id="barHealth" class="progress-fill fill-green" style="width: 100%"></div>
+                </div>
+              </div>
+
+              <div class="progress-item">
+                <div class="progress-meta">
+                  <span>Güvenli Blok Limiti Kullanımı</span>
+                  <strong id="valStress">150 / 260 HP</strong>
+                </div>
+                <div class="progress-track">
+                  <div id="barStress" class="progress-fill fill-orange" style="width: 58%"></div>
+                </div>
+              </div>
+
+              <div class="progress-item">
+                <div class="progress-meta">
+                  <span>Yakıt Deposu</span>
+                  <strong id="valFuel">100%</strong>
+                </div>
+                <div class="progress-track">
+                  <div id="barFuel" class="progress-fill fill-blue" style="width: 100%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="maintenance-actions">
+              <button id="btnRefuel" class="btn btn-secondary">⛽ YAKIT DOLDUR (<span id="costRefuel">120 ₺</span>)</button>
+              <button id="btnRepair" class="btn btn-secondary">🔧 REVİZYON & BAKIM (<span id="costRepair">0 ₺</span>)</button>
+              <button id="btnDiagnostics" class="btn btn-ghost">🩺 ARIZA TESPİT</button>
+              <button id="btnPrestige" class="btn btn-warning">👑 PRESTİJ ATLA</button>
+            </div>
+
+            <div id="diagnosticsBox" class="diagnostics-box">
+              <strong>Sistem Raporu:</strong> Tüm sensörler normal. Motor mekanik olarak sağlıklı.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. SÜRÜŞ KOKPİT EKRANI -->
+      <section id="screen-drive" class="screen">
+        <div class="cockpit-container">
+          <!-- ÜST TELEMETRİ & HAVA DURUMU -->
+          <div class="cockpit-top-row">
+            <div class="weather-selector">
+              <label for="weatherSelect">Hava / Pist:</label>
+              <select id="weatherSelect">
+                <option value="dry">☀️ Kuru Asfalt (22°C)</option>
+                <option value="cold">❄️ Soğuk Gece (6°C • +Yoğunluk)</option>
+                <option value="rain">🌧️ Yağmurlu (-%25 Tutunma)</option>
+              </select>
+            </div>
+            <div class="trans-toggle">
+              <button id="btnTransAuto" class="seg-btn active">OTOMATİK</button>
+              <button id="btnTransManual" class="seg-btn">MANUEL</button>
+            </div>
+          </div>
+
+          <!-- ANA GÖSTERGE PANELİ -->
+          <div class="cluster-panel">
+            <div class="gauge-block rpm-block">
+              <canvas id="rpmGaugeCanvas" width="240" height="240"></canvas>
+              <div class="gauge-center-readout">
+                <span id="driveRpmVal" class="big-num">850</span>
+                <span class="unit-lbl">RPM</span>
+              </div>
+            </div>
+
+            <div class="center-digital-cluster">
+              <div class="gear-indicator" id="driveGearVal">N</div>
+              <div class="speed-readout">
+                <span id="driveSpeedVal">0</span>
+                <small>KM/H</small>
+              </div>
+              <div class="traction-alert" id="tractionAlert">TC AKTİF • PATİNAJ</div>
+              <div class="session-earn-pill">
+                Bu Sürüş: <strong id="sessionEarned">+0 ₺</strong> • <span id="sessionKm">0.00 km</span>
+              </div>
+            </div>
+
+            <div class="mini-gauges-grid">
+              <div class="mini-gauge">
+                <span>TURBO</span>
+                <strong id="driveBoostVal">0.00 bar</strong>
+              </div>
+              <div class="mini-gauge">
+                <span>SU SICAKLIĞI</span>
+                <strong id="driveCoolantVal">86 °C</strong>
+              </div>
+              <div class="mini-gauge">
+                <span>YAĞ SICAKLIĞI</span>
+                <strong id="driveOilVal">92 °C</strong>
+              </div>
+              <div class="mini-gauge">
+                <span>ANLIK GÜÇ</span>
+                <strong id="driveLiveHpVal">0 HP</strong>
+              </div>
+              <div class="mini-gauge">
+                <span>ANLIK TORK</span>
+                <strong id="driveLiveTqVal">0 Nm</strong>
+              </div>
+              <div class="mini-gauge">
+                <span>HARARET RİSKİ</span>
+                <strong id="driveHeatRisk">DÜŞÜK</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- HARARET / UYARI ŞERİDİ -->
+          <div id="overheatBanner" class="overheat-banner hidden">
+            ⚠️ MOTOR AŞIRI ISINDI! Soğuması için gaz pedalını bırakın!
+          </div>
+
+          <!-- MANUEL VİTES & DEBRİYAJ KONTROLLERİ -->
+          <div class="shifter-row">
+            <button id="btnClutch" class="pedal-btn clutch-btn">DEBRİYAJ</button>
+            <button id="btnGearDown" class="shift-btn">− VİTES DÜŞÜR</button>
+            <button id="btnDriveIgnition" class="shift-btn ignition-btn">🔑 KONTAK</button>
+            <button id="btnGearUp" class="shift-btn">+ VİTES YÜKSELT</button>
+          </div>
+
+          <!-- GAZ VE FREN PEDALLARI -->
+          <div class="pedals-row">
+            <button id="btnBrakePedal" class="pedal-btn brake-btn">
+              <span class="pedal-title">FREN</span>
+              <span class="pedal-sub">YAVAŞLA</span>
+            </button>
+            <button id="btnGasPedal" class="pedal-btn gas-btn">
+              <span class="pedal-title">GAZ PEDALI</span>
+              <span class="pedal-sub">BASILI TUT</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. MOTOR GELİŞTİRME & STAGE EKRANI -->
+      <section id="screen-upgrades" class="screen">
+        <div class="section-toolbar">
+          <div class="filter-pills" id="upgradeCategoryFilter">
+            <button class="filter-chip active" data-cat="all">Tümü (25 Kategori)</button>
+            <button class="filter-chip" data-cat="stage">Stage Yazılımlar</button>
+            <button class="filter-chip" data-cat="internals">Motor İçi</button>
+            <button class="filter-chip" data-cat="induction">Turbo & Emme</button>
+            <button class="filter-chip" data-cat="fuel_exhaust">Yakıt & Egzoz</button>
+            <button class="filter-chip" data-cat="cooling_ecu">Soğutma & ECU</button>
+            <button class="filter-chip" data-cat="drivetrain">Aktarma & Şanzıman</button>
+          </div>
+        </div>
+
+        <!-- STAGE YAZILIM KARTLARI -->
+        <div id="stageSoftwareSection" class="stage-grid"></div>
+
+        <!-- 25 KATEGORİ PARÇA LİSTESİ -->
+        <div id="upgradePartsGrid" class="upgrades-grid"></div>
+      </section>
+
+      <!-- 4. MOTOR KATALOĞU (50+ GERÇEK MOTOR) -->
+      <section id="screen-engines" class="screen">
+        <div class="section-toolbar">
+          <input type="search" id="engineSearchInput" class="search-input" placeholder="Marka, motor kodu veya güç ara (örn. 2JZ, B58, RS6, V8)..." />
+          <select id="brandFilterSelect" class="brand-select">
+            <option value="ALL">Tüm Markalar</option>
+          </select>
+        </div>
+        <div id="enginesCatalogGrid" class="engines-grid"></div>
+      </section>
+
+      <!-- 5. DİNAMOMETRE & PERFORMANS TESTİ -->
+      <section id="screen-dyno" class="screen">
+        <div class="dyno-layout">
+          <div class="card dyno-chart-card">
+            <div class="card-header">
+              <div>
+                <span class="eyebrow">MAHA LPS 3000 DİNO SİMÜLASYONU</span>
+                <h3>GÜÇ (HP) & TORK (Nm) EĞRİSİ</h3>
+              </div>
+              <button id="btnRunDyno" class="btn btn-primary">▶ DİNO TESTİ BAŞLAT</button>
+            </div>
+
+            <div class="dyno-canvas-box">
+              <canvas id="dynoChartCanvas"></canvas>
+            </div>
+
+            <div class="dyno-legend">
+              <span><i class="dot dot-hp"></i> Güncel HP</span>
+              <span><i class="dot dot-tq"></i> Güncel Tork (Nm)</span>
+              <span><i class="dot dot-prev"></i> Önceki Ölçüm (Karşılaştırma)</span>
+            </div>
+          </div>
+
+          <div class="card telemetry-results-card">
+            <div class="card-header">
+              <h3>PERFORMANS & TELEMETRİ ÖLÇÜMLERİ</h3>
+              <span id="dynoPeakSummary" class="sub-tag">150 HP @ 5500 RPM</span>
+            </div>
+
+            <div class="perf-metrics-grid">
+              <div class="perf-box">
+                <span class="perf-lbl">0 - 100 KM/H</span>
+                <strong id="perf0to100">8.40 sn</strong>
+                <small id="diff0to100" class="diff-neutral">Baz ölçüm</small>
+              </div>
+              <div class="perf-box">
+                <span class="perf-lbl">0 - 200 KM/H</span>
+                <strong id="perf0to200">34.20 sn</strong>
+                <small id="diff0to200" class="diff-neutral">Baz ölçüm</small>
+              </div>
+              <div class="perf-box">
+                <span class="perf-lbl">100 - 200 KM/H</span>
+                <strong id="perf100to200">25.80 sn</strong>
+                <small id="diff100to200" class="diff-neutral">Baz ölçüm</small>
+              </div>
+              <div class="perf-box">
+                <span class="perf-lbl">400 METRE (DRAG)</span>
+                <strong id="perfQuarter">16.10 sn</strong>
+                <small id="diffQuarter" class="diff-neutral">Baz ölçüm</small>
+              </div>
+              <div class="perf-box">
+                <span class="perf-lbl">MAKSİMUM HIZ</span>
+                <strong id="perfTopSpeed">228 km/h</strong>
+                <small id="diffTopSpeed" class="diff-neutral">Aerodinamik limit</small>
+              </div>
+              <div class="perf-box">
+                <span class="perf-lbl">GÜÇ / AĞIRLIK</span>
+                <strong id="perfPwrWeight">113 HP/ton</strong>
+                <small id="perfAeroDrag" class="diff-neutral">Cd 0.30</small>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. GÖREVLER & BAŞARILAR -->
+      <section id="screen-missions" class="screen">
+        <div class="missions-layout">
+          <div class="card">
+            <div class="card-header">
+              <h3>GÜNLÜK & HAFTALIK MÜHENDİSLİK GÖREVLERİ</h3>
+              <span class="sub-tag" id="missionResetInfo">Aktif Görevler</span>
+            </div>
+            <div id="missionsList" class="missions-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>BAŞARI ROZETLERİ & REKORLAR</h3>
+              <span class="sub-tag" id="recordsSummary">Rekor Tablosu</span>
+            </div>
+            <div id="achievementsGrid" class="achievements-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. MOTOR KOLEKSİYONU & MÜZE -->
+      <section id="screen-collection" class="screen">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <span class="eyebrow">OTOMOTİV TARİHİ & ÖZEL PROJELER</span>
+              <h3>SAHİP OLUNAN MOTOR KOLEKSİYONU & MÜZE</h3>
+            </div>
+            <span id="collectionCountBadge" class="stage-badge">1 / 56 MOTOR</span>
+          </div>
+          <p class="muted-text">Satın aldığınız ve geliştirdiğiniz tüm motorlar müzenizde sergilenir. Efsanevi gizli motorları açmak için Prestij seviyenizi yükseltin.</p>
+          <div id="collectionGrid" class="collection-grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ALT NAVİGASYON ÇUBUĞU -->
+    <nav class="bottom-nav" aria-label="Ana Menü">
+      <button class="nav-btn active" data-target="garage">
+        <span class="nav-icon">🏭</span>
+        <span class="nav-lbl">GARAJ</span>
+      </button>
+      <button class="nav-btn" data-target="drive">
+        <span class="nav-icon">🏎️</span>
+        <span class="nav-lbl">SÜRÜŞ</span>
+      </button>
+      <button class="nav-btn" data-target="upgrades">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-lbl">GELİŞTİR</span>
+      </button>
+      <button class="nav-btn" data-target="engines">
+        <span class="nav-icon">🔩</span>
+        <span class="nav-lbl">MOTORLAR</span>
+      </button>
+      <button class="nav-btn" data-target="dyno">
+        <span class="nav-icon">📈</span>
+        <span class="nav-lbl">DİNO</span>
+      </button>
+      <button class="nav-btn" data-target="missions">
+        <span class="nav-icon">🏆</span>
+        <span class="nav-lbl">GÖREVLER</span>
+      </button>
+      <button class="nav-btn" data-target="collection">
+        <span class="nav-icon">🏛️</span>
+        <span class="nav-lbl">MÜZE</span>
+      </button>
+    </nav>
+
+    <!-- ADMIN PANEL MODAL (ŞİFRE: 1905) -->
+    <div id="adminModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>🛡️ MÜHENDİSLİK ADMIN PANELİ</h3>
+          <button id="btnAdminClose" class="icon-btn">✕</button>
+        </div>
+
+        <div id="adminLoginView" class="modal-body">
+          <p class="muted-text">Geliştirici araçlarına erişmek için yönetici şifresini girin:</p>
+          <div class="admin-input-row">
+            <input type="password" id="adminPasswordInput" inputmode="numeric" placeholder="Şifre..." maxlength="12" />
+            <button id="btnAdminLogin" class="btn btn-primary">GİRİŞ YAP</button>
+          </div>
+          <p id="adminErrorMsg" class="error-text hidden">Hatalı şifre! Tekrar deneyin.</p>
+        </div>
+
+        <div id="adminControlsView" class="modal-body hidden">
+          <div class="admin-badge-ok">✅ Yönetici Erişimi Aktif</div>
+          <div class="admin-actions-grid">
+            <button id="admAdd100k" class="btn btn-secondary">+100.000 ₺ Ekle</button>
+            <button id="admAdd10m" class="btn btn-secondary">+10.000.000 ₺ Ekle</button>
+            <button id="admUnlimitedGold" class="btn btn-primary">💰 Sınırsız Altın / Para (999.999.999 ₺)</button>
+            <button id="admRepairCool" class="btn btn-secondary">❄️ Tamir Et & Motoru Soğut</button>
+            <button id="admUnlockAllEngines" class="btn btn-warning">🔓 Tüm Gizli Motorları Aç</button>
+            <button id="admAddPrestige" class="btn btn-ghost">👑 +5 Prestij Seviyesi</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ÇEVRİMDIŞI KAZANÇ MODALI -->
+    <div id="offlineModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>⏱️ ÇEVRİMDIŞI DİNAMOMETRE & TEST KAZANCI</h3>
+        </div>
+        <div class="modal-body">
+          <p id="offlineSummaryText" class="muted-text">Atölyeniz siz yokken test sürüşlerine devam etti.</p>
+          <div class="offline-reward-box">
+            <span id="offlineMoneyGain">+0 ₺</span>
+            <small id="offlineKmGain">+0.0 km</small>
+          </div>
+          <button id="btnClaimOffline" class="btn btn-primary full-width">KAZANCI TOPLA</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./script.js"></script>
+</body>
+</html>
