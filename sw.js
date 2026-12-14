@@ -1,9 +1,10 @@
-const CACHE_NAME = "engine-evolution-v1.0.0";
+const CACHE_NAME = "engine-evolution-v1.0.2";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
   "./style.css",
   "./script.js",
+  "./favicon.svg",
   "./manifest.json"
 ];
 

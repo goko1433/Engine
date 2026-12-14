@@ -12,6 +12,7 @@
   <title>ENGINE EVOLUTION | Motor Geliştirme & Sürüş Simülatörü</title>
 
   <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230d0f12'/%3E%3Crect x='24' y='24' width='464' height='464' rx='92' fill='none' stroke='%23ff5500' stroke-width='16'/%3E%3Cpath d='M120 210h60l25-40h110l35 40h42v130h-55l-30 35H190l-30-35h-40z' fill='%23232830' stroke='%23ff5500' stroke-width='14'/%3E%3Ccircle cx='215' cy='275' r='34' fill='%23ff5500'/%3E%3Ccircle cx='305' cy='275' r='34' fill='%23e63946'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./style.css" />
 </head>
@@ -55,6 +56,23 @@
     <main class="main-viewport">
       <!-- 1. ANA GARAJ EKRANI -->
       <section id="screen-garage" class="screen active">
+        <div class="garage-overview" aria-label="Garaj özeti">
+          <div class="overview-item overview-primary">
+            <span class="overview-label">Aktif Güç</span>
+            <strong id="overviewHp">150 HP</strong>
+            <small id="overviewTorque">250 Nm tork</small>
+          </div>
+          <div class="overview-item">
+            <span class="overview-label">Motor Sağlığı</span>
+            <strong id="overviewHealth">100%</strong>
+            <small id="overviewHealthState">Mükemmel</small>
+          </div>
+          <div class="overview-item">
+            <span class="overview-label">Hazır Modül</span>
+            <strong id="overviewStage">STOCK</strong>
+            <small id="overviewLimit">Güvenli limit 265 HP</small>
+          </div>
+        </div>
         <div class="garage-grid">
           <!-- 3D / İNTERAKTİF MOTOR GÖRÜNTÜLEYİCİ -->
           <div class="card engine-viewport-card">
@@ -83,6 +101,11 @@
                 <span>−</span>
                 <input type="range" id="engineZoomSlider" min="0.65" max="1.65" step="0.05" value="1" />
                 <span>+</span>
+              </div>
+              <div class="canvas-shortcuts" aria-label="Klavye kısayolları">
+                <span><kbd>W</kbd> Gaz</span>
+                <span><kbd>S</kbd> Fren</span>
+                <span><kbd>↑</kbd><kbd>↓</kbd> Vites</span>
               </div>
             </div>
 
@@ -392,31 +415,31 @@
     <!-- ALT NAVİGASYON ÇUBUĞU -->
     <nav class="bottom-nav" aria-label="Ana Menü">
       <button class="nav-btn active" data-target="garage">
-        <span class="nav-icon">🏭</span>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13M3 10h18M7 21v-7h10v7M7 14h10"/></svg></span>
         <span class="nav-lbl">GARAJ</span>
       </button>
       <button class="nav-btn" data-target="drive">
-        <span class="nav-icon">🏎️</span>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 16l2-5h14l2 5v3h-2v-2H5v2H3v-3zm3-5l2-4h8l2 4M7 16h.01M17 16h.01"/></svg></span>
         <span class="nav-lbl">SÜRÜŞ</span>
       </button>
       <button class="nav-btn" data-target="upgrades">
-        <span class="nav-icon">⚙️</span>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.82 1.82-.06-.06A1.7 1.7 0 0 0 16 18.36V18a1.7 1.7 0 0 0-1.7-1.7h-.6A1.7 1.7 0 0 0 12 18v.36a1.7 1.7 0 0 0-1.92.34l-.06.06-1.82-1.82.06-.06A1.7 1.7 0 0 0 8.6 15H8a1.7 1.7 0 0 0-1.7-1.7H6v-2.6h.3A1.7 1.7 0 0 0 8 9V8.4a1.7 1.7 0 0 0-.34-1.88l-.06-.06L9.42 4.64l.06.06A1.7 1.7 0 0 0 11.4 5.04V5a1.7 1.7 0 0 0 1.7-1.7V3h2.6v.3A1.7 1.7 0 0 0 17 5v.6a1.7 1.7 0 0 0 1.7 1.7h.6v2.6h-.3A1.7 1.7 0 0 0 17 11.6v.6a1.7 1.7 0 0 0 1.88.34l.06-.06 1.82 1.82-.06.06A1.7 1.7 0 0 0 19.4 15z"/></svg></span>
         <span class="nav-lbl">GELİŞTİR</span>
       </button>
       <button class="nav-btn" data-target="engines">
-        <span class="nav-icon">🔩</span>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9h16v10H4zM7 9V5h10v4M8 13h8M8 16h5M2 12v4m20-4v4"/></svg></span>
         <span class="nav-lbl">MOTORLAR</span>
       </button>
       <button class="nav-btn" data-target="dyno">
-        <span class="nav-icon">📈</span>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20V4m0 16h18M6 17l4-5 3 2 6-8"/></svg></span>
         <span class="nav-lbl">DİNO</span>
       </button>
       <button class="nav-btn" data-target="missions">
-        <span class="nav-icon">🏆</span>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zm10 2h3v2a4 4 0 0 1-3 4M7 6H4v2a4 4 0 0 0 3 4"/></svg></span>
         <span class="nav-lbl">GÖREVLER</span>
       </button>
       <button class="nav-btn" data-target="collection">
-        <span class="nav-icon">🏛️</span>
+        <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 18h14M6 9h12M4 12h16M12 3l8 4H4l8-4zm-6 6v6m6-6v6m6-6v6"/></svg></span>
         <span class="nav-lbl">MÜZE</span>
       </button>
     </nav>
