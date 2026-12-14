@@ -1212,10 +1212,17 @@
     document.getElementById("statTorque").textContent = `${specs.torque} Nm`;
     document.getElementById("statTopSpeed").textContent = `${specs.topSpeedKmh} km/h`;
     document.getElementById("statZeroHundred").textContent = `${specs.zeroToHundred.toFixed(2)} sn`;
+    document.getElementById("overviewHp").textContent = `${specs.hp} HP`;
+    document.getElementById("overviewTorque").textContent = `${specs.torque} Nm tork`;
+    document.getElementById("overviewStage").textContent = config.stage > 0 ? `STAGE ${config.stage}` : "STOCK";
+    document.getElementById("overviewLimit").textContent = `Güvenli limit ${specs.safeLimitHp} HP`;
 
     document.getElementById("prestigeBadge").textContent = `PRESTİJ SV. ${state.prestige}`;
     document.getElementById("valHealth").textContent = `${Math.round(config.health)}%`;
     document.getElementById("barHealth").style.width = `${config.health}%`;
+    document.getElementById("overviewHealth").textContent = `${Math.round(config.health)}%`;
+    document.getElementById("overviewHealthState").textContent =
+      config.health >= 90 ? "Mükemmel" : config.health >= 70 ? "İyi" : config.health >= 40 ? "Bakım gerekli" : "Riskli";
 
     const stressPct = Math.min(100, Math.round((specs.hp / specs.safeLimitHp) * 100));
     document.getElementById("valStress").textContent = `${specs.hp} / ${specs.safeLimitHp} HP`;
@@ -1906,6 +1913,47 @@
       saveState();
       updateHeaderAndGarageUI();
       showToast("👑 +5 Prestij seviyesi eklendi!");
+    });
+
+    window.addEventListener("keydown", (event) => {
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+      const key = event.key.toLowerCase();
+      if (["w", "arrowup", "arrowdown", "s"].includes(key)) event.preventDefault();
+
+      if (key === "w" || key === "arrowup") {
+        driveState.gasPressed = true;
+        document.getElementById("btnGasPedal").classList.add("pressed");
+      }
+      if (key === "s" || key === "arrowdown") {
+        driveState.brakePressed = true;
+        document.getElementById("btnBrakePedal").classList.add("pressed");
+      }
+      if (!event.repeat && key === "arrowright") {
+        const maxGear = getGearRatios(getActiveConfig()).length - 1;
+        if (driveState.gear < maxGear) driveState.gear++;
+      }
+      if (!event.repeat && key === "arrowleft" && driveState.gear > 0) {
+        driveState.gear--;
+      }
+      if (!event.repeat && /^[1-7]$/.test(key)) {
+        const nav = document.querySelectorAll(".nav-btn");
+        nav[Number(key) - 1]?.click();
+      }
+      if (key === "escape") {
+        document.querySelectorAll(".modal-backdrop").forEach((modal) => modal.classList.add("hidden"));
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      const key = event.key.toLowerCase();
+      if (key === "w" || key === "arrowup") {
+        driveState.gasPressed = false;
+        document.getElementById("btnGasPedal").classList.remove("pressed");
+      }
+      if (key === "s" || key === "arrowdown") {
+        driveState.brakePressed = false;
+        document.getElementById("btnBrakePedal").classList.remove("pressed");
+      }
     });
 
     return viewer3D;
