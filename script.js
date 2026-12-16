@@ -377,11 +377,10 @@
       tqShape = 1.0 - 0.22 * Math.pow(dropRatio, 1.5);
     }
 
-    const currentTq = specs.torque * tqShape;
-    // HP = (Torque_Nm * RPM) / 7023.5 (metrik beygir uyumlu kalibrasyon)
-    const rawHp = (currentTq * r) / 7023.5;
-    const scaleToPeak = specs.hp / ((specs.torque * 0.92 * specs.peakHpRpm) / 7023.5);
-    const currentHp = Math.min(specs.hp * 1.02, rawHp * scaleToPeak);
+    // Keep torque and mechanical HP physically consistent. Cap torque at the declared power envelope.
+    const powerCeiling=specs.hp*(r<=specs.peakHpRpm?1:Math.max(.7,1-.16*(r-specs.peakHpRpm)/Math.max(1,specs.redline-specs.peakHpRpm)));
+    const currentTq=Math.min(specs.torque*tqShape,powerCeiling*7120.9/r);
+    const currentHp=currentTq*r/7120.9;
 
     return {
       torque: Math.round(currentTq),
@@ -557,6 +556,21 @@
   }
 
   const audioEngine = new EngineAudioEngine();
+  // Engine-specific harmonic profile; synthesized rather than recorded audio.
+  const voiceUpdate=audioEngine.update.bind(audioEngine);
+  audioEngine.update=function(rpm,throttle,boost,meta,cfg,running){
+    voiceUpdate(rpm,throttle,boost,meta,cfg,running);
+    if(!this.enabled||!this.ctx||!running||!this.oscPrimary)return;
+    if(this.voiceId!==meta.id){
+      const real=new Float32Array(13),imag=new Float32Array(13);
+      for(let i=1;i<13;i++){let amp=Math.pow(i,meta.fuel==="diesel"?-.65:meta.cyl>=8?-1.3:-1.05);imag[i]=amp*(meta.cyl===3&&i%3===0?1.6:meta.layout==="V8"&&i%2===0?1.5:1);real[i]=meta.layout.includes("Flat")?amp*.18:0}
+      this.oscPrimary.setPeriodicWave(this.ctx.createPeriodicWave(real,imag));this.voiceId=meta.id;
+    }
+    const now=this.ctx.currentTime,f=Math.max(16,rpm/60*meta.cyl/2);
+    this.oscPrimary.frequency.setTargetAtTime(f,now,.035);
+    this.oscSub.frequency.setTargetAtTime(meta.layout==="V8"?f*.375:f*.5,now,.05);
+    this.filterNode.Q.setTargetAtTime(meta.fuel==="diesel"?1.1:meta.cyl>=8?2.2:1.7,now,.07);
+  };
 
   /* ------------------------------------------------------------------------
      6. 3D İNTERAKTİF MOTOR GÖRSELLEŞTİRİCİ (OFFLINE CANVAS 3D PROJECTION)
@@ -874,6 +888,7 @@
       driveState.coolantTemp += (26 - driveState.coolantTemp) * 0.03 * dt;
       driveState.oilTemp += (26 - driveState.oilTemp) * 0.025 * dt;
       audioEngine.update(0, 0, 0, engineMeta, config, false);
+      if(inDrive)updateCockpitUI(driveState.speedMs*3.6,specs,{hp:0,torque:0});
       return;
     }
 
@@ -887,6 +902,7 @@
 
     const ratios = getGearRatios(config);
     const maxGear = ratios.length - 1;
+    driveState.gear=Math.max(0,Math.min(maxGear,driveState.gear));
     const {finalDrive,radius:wheelRadius}=transmission(engineMeta,config);
 
     // Otomatik şanzıman vites yönetimi
@@ -895,7 +911,7 @@
         driveState.gear = 1;
       }
       if (driveState.gear > 0) {
-        if (driveState.rpm > specs.redline * mode[1] && driveState.gear < maxGear) {
+        if (shiftCut<=0 && driveState.rpm > specs.redline * mode[1] && driveState.gear < maxGear) {
           driveState.gear++;
           shiftCut=.15;
           audioEngine.playBlowOff(driveState.currentBoost);
@@ -987,6 +1003,8 @@
     driveState.oilTemp += ((driveState.coolantTemp + 6) - driveState.oilTemp) * Math.min(1, dt * 0.25);
 
     // Hararet hasarı kontrolü
+    const knock=Math.max(0,specs.hp/specs.safeLimitHp-1)*effectiveGas;
+    if(knock>.15 && driveState.rpm>specs.redline*.7)config.health=Math.max(5,config.health-knock*dt*.35);
     if (driveState.coolantTemp > 116) {
       const dmg = ((driveState.coolantTemp - 116) * 0.45 / specs.durabilityFactor) * dt;
       config.health = Math.max(5, config.health - dmg);
@@ -1019,7 +1037,7 @@
     audioEngine.update(driveState.rpm, effectiveGas, driveState.currentBoost, engineMeta, config, true);
 
     // Kokpit UI güncelle
-    updateCockpitUI(speedKmh, specs, liveCurve);
+    if(inDrive)updateCockpitUI(speedKmh, specs, {hp:liveCurve.hp*effectiveGas,torque:liveCurve.torque*effectiveGas});
   }
 
   /* ------------------------------------------------------------------------
@@ -1556,7 +1574,11 @@
     });
   }
 
+  const contracts=[{name:"Atölye alışma testi",km:1,hp:0,reward:1800},{name:"Street geliştirme",km:3,hp:180,reward:4500},{name:"Sport kalibrasyonu",km:5,hp:250,reward:8500},{name:"Dayanıklılık projesi",km:8,hp:350,reward:15000},{name:"Race Engineering",km:12,hp:500,reward:30000}];
+  function career(){if(!state.proCareer)state.proCareer={level:0,start:state.odometer};return state.proCareer;}
+  function renderCareer(){const el=document.getElementById("careerPro");if(!el)return;const c=career(),v=contracts[c.level];if(!v){el.textContent="PRO KARIYER • Tüm projeler tamamlandı";return;}const km=Math.max(0,state.odometer-c.start),spec=computeEngineSpecs(),ready=km>=v.km&&spec.hp>=v.hp&&getActiveConfig().health>=75;el.innerHTML='<small>ATÖLYE KARİYERİ / '+(c.level+1)+' / '+contracts.length+'</small><h3>'+v.name+'</h3><progress max="'+v.km+'" value="'+Math.min(km,v.km)+'"></progress><p>'+km.toFixed(2)+' / '+v.km+' km • '+spec.hp+' / '+v.hp+' HP • Sağlık ≥ %75</p><button class="btn btn-primary" '+(ready?'':'disabled')+'> '+v.reward.toLocaleString("tr-TR")+' ₺ ÖDÜLÜ AL</button>';el.querySelector("button").onclick=()=>{if(!ready)return;state.money+=v.reward;c.level++;c.start=state.odometer;saveState();updateHeaderAndGarageUI();renderCareer();showToast("Kariyer projesi tamamlandı!")};}
   function renderMissionsAndAchievements() {
+    renderCareer();
     const list = document.getElementById("missionsList");
     list.innerHTML = "";
 
@@ -1928,6 +1950,7 @@
   // Başlatma
   initBrandFilter();
   const viewer3D = bindUIEvents();
+  if(window.EngineRoad)window.EngineRoad.bind();
   checkOfflineEarnings();
   updateHeaderAndGarageUI();
   renderUpgradesScreen();
@@ -1944,6 +1967,7 @@
     lastFrame = now;
 
     stepSimulation(dt);
+    if(window.EngineRoad)window.EngineRoad.tick(dt,driveState,getActiveEngineMeta(),document.getElementById("weatherSelect").value,document.getElementById("screen-drive").classList.contains("active"));
     document.querySelectorAll("#proShift i").forEach((e,i)=>e.classList.toggle("lit",driveState.rpm/getActiveEngineMeta().redline>(i+1)/11));
     if(document.getElementById("screen-garage").classList.contains("active")) viewer3D.render(
       driveState.rpm,
@@ -1957,6 +1981,7 @@
     if (saveAccumulator >= 5) {
       saveAccumulator = 0;
       updateHeaderAndGarageUI();
+      if(document.getElementById("screen-missions").classList.contains("active"))renderCareer();
       saveState();
     }
 

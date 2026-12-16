@@ -179,7 +179,7 @@
           </div>
 
           <!-- ANA GÖSTERGE PANELİ -->
-          <div class="pro-panel"><div id="proModes" class="pro-modes"><button data-mode="eco">ECO</button><button data-mode="street" class="active">STREET</button><button data-mode="sport">SPORT</button><button data-mode="race">RACE</button></div><label class="pro-throttle">GAZ LİMİTİ <b id="proThrottleText">%100</b><input id="proThrottle" type="range" min="10" max="100" value="100"><small>Gaz pedalına basılı tutarak uygula</small></label><div id="proShift" class="pro-shift"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="cluster-panel">
+          <div class="pro-panel"><div id="proModes" class="pro-modes"><button data-mode="eco">ECO</button><button data-mode="street" class="active">STREET</button><button data-mode="sport">SPORT</button><button data-mode="race">RACE</button></div><label class="pro-throttle">GAZ LİMİTİ <b id="proThrottleText">%100</b><input id="proThrottle" type="range" min="10" max="100" value="100"><small>Gaz pedalına basılı tutarak uygula</small></label><div id="proShift" class="pro-shift"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="road-card"><div class="road-toolbar"><span>LIVE ROAD / TEST TRACK</span><select id="roadTrack" aria-label="Pist"><option value="highway">Otoyol</option><option value="alpine">Dağ geçidi</option><option value="night">Gece pisti</option></select><b id="roadG">0.00 G</b></div><canvas id="roadCanvas" aria-label="Hareketli yol görünümü"></canvas><div class="road-toolbar"><button id="roadArm" class="btn btn-primary btn-sm">TEST HAZIRLA</button><button id="roadReset" class="btn btn-ghost btn-sm">SIFIRLA</button><small id="roadStatus">Test başlatılmadı</small></div><div class="road-times"><div>0–100<strong id="road100">—</strong></div><div>0–200<strong id="road200">—</strong></div><div>400 m<strong id="road400">—</strong></div></div></div><div class="cluster-panel">
             <div class="gauge-block rpm-block">
               <canvas id="rpmGaugeCanvas" width="240" height="240"></canvas>
               <div class="gauge-center-readout">
@@ -360,7 +360,7 @@
               <h3>GÜNLÜK & HAFTALIK MÜHENDİSLİK GÖREVLERİ</h3>
               <span class="sub-tag" id="missionResetInfo">Aktif Görevler</span>
             </div>
-            <div id="missionsList" class="missions-list"></div>
+            <div id="careerPro" class="career-pro"></div><div id="missionsList" class="missions-list"></div>
           </div>
 
           <div class="card">
@@ -471,6 +471,7 @@
   </div>
 
   <script src="./engine3d.js"></script>
+  <script src="./road.js"></script>
   <script src="./script.js"></script>
 </body>
 </html>
