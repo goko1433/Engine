@@ -9,11 +9,11 @@
   <meta name="theme-color" content="#0d0f12" />
   <meta name="description" content="Engine Evolution - Profesyonel Otomobil Motor Geliştirme ve Sürüş Simülatörü" />
 
-  <title>ENGINE EVOLUTION | Motor Geliştirme & Sürüş Simülatörü</title>
+  <title>ENGINE EVOLUTION 2.2 | Motor Geliştirme & Sürüş Simülatörü</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230d0f12'/%3E%3Crect x='24' y='24' width='464' height='464' rx='92' fill='none' stroke='%23ff5500' stroke-width='16'/%3E%3Cpath d='M120 210h60l25-40h110l35 40h42v130h-55l-30 35H190l-30-35h-40z' fill='%23232830' stroke='%23ff5500' stroke-width='14'/%3E%3Ccircle cx='215' cy='275' r='34' fill='%23ff5500'/%3E%3Ccircle cx='305' cy='275' r='34' fill='%23e63946'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=2.2.0" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -22,7 +22,7 @@
       <div class="brand-area">
         <div class="brand-badge">EE</div>
         <div class="brand-text">
-          <h1>ENGINE EVOLUTION</h1>
+          <h1>ENGINE <em>EVOLUTION</em></h1>
           <span id="headerEngineName">Audi 1.5 TFSI (150 HP)</span>
         </div>
       </div>
@@ -40,10 +40,10 @@
 
       <div class="top-actions">
         <button id="btnAudioToggle" class="icon-btn" aria-label="Sesi Aç/Kapat" title="Motor Sesi">
-          <span id="audioIcon">🔇</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/></svg><svg id="audioIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 9l6 6m-6 0 6-6"/></svg>
         </button>
         <button id="btnAdminOpen" class="icon-btn admin-trigger" aria-label="Admin Panel" title="Yönetici Paneli">
-          <span>⚙️</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16M9 3v4m6 3v4m-6 3v4"/></svg>
         </button>
       </div>
     </header>
@@ -52,9 +52,9 @@
     <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
     <!-- ANA İÇERİK ALANI -->
-    <main class="main-viewport">
+    <main class="main-viewport driving">
       <!-- 1. ANA GARAJ EKRANI -->
-      <section id="screen-garage" class="screen active">
+      <section id="screen-garage" class="screen">
         <div class="garage-grid">
           <!-- 3D / İNTERAKTİF MOTOR GÖRÜNTÜLEYİCİ -->
           <div class="card engine-viewport-card">
@@ -74,18 +74,20 @@
                 <span class="hud-chip" id="hudTempTag">88°C</span>
               </div>
               <div class="canvas-controls">
-                <button id="btnEngineStart" class="btn btn-primary btn-sm">🔑 ÇALIŞTIR</button>
-                <button id="btnRevPulse" class="btn btn-accent btn-sm">⚡ GAZ VER</button>
-                <button id="btnExplodeView" class="btn btn-ghost btn-sm">🔍 PARÇA GÖRÜNÜMÜ</button>
-                <button id="btnResetView" class="btn btn-ghost btn-sm">⟲ SIFIRLA</button>
+                <button id="btnEngineStart" class="btn btn-primary btn-sm">ÇALIŞTIR</button>
+                <button id="btnRevPulse" class="btn btn-accent btn-sm">GAZ VER</button>
+                <button id="btnExplodeView" class="btn btn-ghost btn-sm">PARÇALARI AYIR</button>
+                <button id="btnResetView" class="btn btn-ghost btn-sm">AÇIYI SIFIRLA</button>
               </div>
               <div class="zoom-bar">
+                <button id="garageFlow" class="flow-toggle" aria-pressed="true">Akış</button>
                 <span>−</span>
                 <input type="range" id="engineZoomSlider" min="0.65" max="1.65" step="0.05" value="1" />
                 <span>+</span>
               </div>
             </div>
 
+            <div class="legend"><span>Soğutma suyu <b id="garageWater"></b></span><span>Motor yağı <b id="garageOil"></b></span></div>
             <div class="garage-telemetry-strip">
               <div class="tele-box">
                 <span class="tele-lbl">GÜÇ</span>
@@ -152,6 +154,7 @@
               <button id="btnPrestige" class="btn btn-warning">👑 PRESTİJ ATLA</button>
             </div>
 
+            <button class="reset-game" id="resetGame">Oyunu sıfırla</button>
             <div id="diagnosticsBox" class="diagnostics-box">
               <strong>Sistem Raporu:</strong> Tüm sensörler normal. Motor mekanik olarak sağlıklı.
             </div>
@@ -160,102 +163,93 @@
       </section>
 
       <!-- 2. SÜRÜŞ KOKPİT EKRANI -->
-      <section id="screen-drive" class="screen">
-        <div class="cockpit-container">
-          <!-- ÜST TELEMETRİ & HAVA DURUMU -->
-          <div class="cockpit-top-row">
-            <div class="weather-selector">
-              <label for="weatherSelect">Hava / Pist:</label>
-              <select id="weatherSelect">
-                <option value="dry">☀️ Kuru Asfalt (22°C)</option>
-                <option value="cold">❄️ Soğuk Gece (6°C • +Yoğunluk)</option>
-                <option value="rain">🌧️ Yağmurlu (-%25 Tutunma)</option>
+      <section id="screen-drive" class="screen active">
+        <div class="cockpit">
+          <div class="asphalt">
+            <canvas id="roadCanvas" aria-label="Sürüş yolu"></canvas>
+            <div class="route">
+              <select id="roadTrack" aria-label="Güzergâh">
+                <option value="highway">Otoyol</option><option value="alpine">Dağ geçidi</option><option value="night">Gece pisti</option>
               </select>
+              <select id="weatherSelect" aria-label="Hava durumu">
+                <option value="dry">Kuru</option><option value="cold">Soğuk</option><option value="rain">Yağmur</option>
+              </select>
+              <button id="testOpen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4M12 2v3M19 5l2 2M12 13l3-4M20 13a8 8 0 1 1-16 0 8 8 0 1 1 16 0"/></svg><span id="testLabel">Hız testi</span></button>
             </div>
-            <div class="trans-toggle">
-              <button id="btnTransAuto" class="seg-btn active">OTOMATİK</button>
-              <button id="btnTransManual" class="seg-btn">MANUEL</button>
+            <div id="overheatBanner" class="hidden">Aşırı ısınma · Gazı bırak</div>
+            <div class="instruments">
+              <div class="speed"><b id="driveSpeedVal">0</b> km/h</div>
+              <div id="driveGearVal">N</div>
+              <div class="rev"><b id="driveRpmVal">0</b> RPM <span id="roadG">0.00 G</span></div>
+              <div id="proShift" class="pro-shift"></div>
             </div>
+            <div id="tractionAlert">PATİNAJ</div>
           </div>
-
-          <!-- ANA GÖSTERGE PANELİ -->
-          <div class="pro-panel"><div id="proModes" class="pro-modes"><button data-mode="eco">ECO</button><button data-mode="street" class="active">STREET</button><button data-mode="sport">SPORT</button><button data-mode="race">RACE</button></div><label class="pro-throttle">GAZ LİMİTİ <b id="proThrottleText">%100</b><input id="proThrottle" type="range" min="10" max="100" value="100"><small>Gaz pedalına basılı tutarak uygula</small></label><div id="proShift" class="pro-shift"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="road-card"><div class="road-toolbar"><span>LIVE ROAD / TEST TRACK</span><select id="roadTrack" aria-label="Pist"><option value="highway">Otoyol</option><option value="alpine">Dağ geçidi</option><option value="night">Gece pisti</option></select><b id="roadG">0.00 G</b></div><canvas id="roadCanvas" aria-label="Hareketli yol görünümü"></canvas><div class="road-toolbar"><button id="roadArm" class="btn btn-primary btn-sm">TEST HAZIRLA</button><button id="roadReset" class="btn btn-ghost btn-sm">SIFIRLA</button><small id="roadStatus">Test başlatılmadı</small></div><div class="road-times"><div>0–100<strong id="road100">—</strong></div><div>0–200<strong id="road200">—</strong></div><div>400 m<strong id="road400">—</strong></div></div></div><div class="cluster-panel">
-            <div class="gauge-block rpm-block">
-              <canvas id="rpmGaugeCanvas" width="240" height="240"></canvas>
-              <div class="gauge-center-readout">
-                <span id="driveRpmVal" class="big-num">850</span>
-                <span class="unit-lbl">RPM</span>
-              </div>
+          <div class="mechanics">
+            <div class="motor-title"><span id="liveLayout">I4 TURBO</span>
+              <button id="partsToggle" aria-pressed="false">Parçalar</button>
+              <button id="driveFlow" class="flow-toggle" aria-pressed="true">Akış</button>
             </div>
-
-            <div class="center-digital-cluster">
-              <div class="gear-indicator" id="driveGearVal">N</div>
-              <div class="speed-readout">
-                <span id="driveSpeedVal">0</span>
-                <small>KM/H</small>
-              </div>
-              <div class="traction-alert" id="tractionAlert">TC AKTİF • PATİNAJ</div>
-              <div class="session-earn-pill">
-                Bu Sürüş: <strong id="sessionEarned">+0 ₺</strong> • <span id="sessionKm">0.00 km</span>
-              </div>
+            <div id="motorDock"></div>
+            <div class="sensors left">
+              <div class="water">SU<b id="driveCoolantVal"></b></div>
+              <div class="oil">YAĞ<b id="driveOilVal"></b></div>
+              <div>ISI RİSKİ<b id="driveHeatRisk"></b></div>
             </div>
-
-            <div class="mini-gauges-grid">
-              <div class="mini-gauge">
-                <span>TURBO</span>
-                <strong id="driveBoostVal">0.00 bar</strong>
-              </div>
-              <div class="mini-gauge">
-                <span>SU SICAKLIĞI</span>
-                <strong id="driveCoolantVal">86 °C</strong>
-              </div>
-              <div class="mini-gauge">
-                <span>YAĞ SICAKLIĞI</span>
-                <strong id="driveOilVal">92 °C</strong>
-              </div>
-              <div class="mini-gauge">
-                <span>ANLIK GÜÇ</span>
-                <strong id="driveLiveHpVal">0 HP</strong>
-              </div>
-              <div class="mini-gauge">
-                <span>ANLIK TORK</span>
-                <strong id="driveLiveTqVal">0 Nm</strong>
-              </div>
-              <div class="mini-gauge">
-                <span>HARARET RİSKİ</span>
-                <strong id="driveHeatRisk">DÜŞÜK</strong>
-              </div>
+            <div class="sensors right">
+              <div>BASINÇ<b id="driveBoostVal"></b></div>
+              <div>GÜÇ<b id="driveLiveHpVal"></b></div>
+              <div>TORK<b id="driveLiveTqVal"></b></div>
             </div>
+            <div class="trip"><span id="sessionKm"></span><span id="sessionEarned"></span><span id="tank"></span></div>
           </div>
-
-          <!-- HARARET / UYARI ŞERİDİ -->
-          <div id="overheatBanner" class="overheat-banner hidden">
-            ⚠️ MOTOR AŞIRI ISINDI! Soğuması için gaz pedalını bırakın!
-          </div>
-
-          <!-- MANUEL VİTES & DEBRİYAJ KONTROLLERİ -->
-          <div class="shifter-row">
-            <button id="btnClutch" class="pedal-btn clutch-btn">DEBRİYAJ</button>
-            <button id="btnGearDown" class="shift-btn">− VİTES DÜŞÜR</button>
-            <button id="btnDriveIgnition" class="shift-btn ignition-btn">🔑 KONTAK</button>
-            <button id="btnGearUp" class="shift-btn">+ VİTES YÜKSELT</button>
-          </div>
-
-          <!-- GAZ VE FREN PEDALLARI -->
-          <div class="pedals-row">
-            <button id="btnBrakePedal" class="pedal-btn brake-btn">
-              <span class="pedal-title">FREN</span>
-              <span class="pedal-sub">YAVAŞLA</span>
-            </button>
-            <button id="btnGasPedal" class="pedal-btn gas-btn">
-              <span class="pedal-title">GAZ PEDALI</span>
-              <span class="pedal-sub">BASILI TUT</span>
-            </button>
+          <div class="console">
+            <div id="proModes" class="pro-modes">
+              <button data-mode="eco">ECO</button><button data-mode="street" class="active">STREET</button>
+              <button data-mode="sport">SPORT</button><button data-mode="race">RACE</button>
+            </div>
+            <div class="gearbox">
+              <button id="transSwitch" aria-pressed="false">Otomatik</button>
+              <div class="manual" hidden>
+                <button id="btnClutch" class="pedal-btn clutch-btn">Debriyaj</button>
+                <button id="btnGearDown" aria-label="Vites düşür">−</button>
+                <button id="btnGearUp" aria-label="Vites yükselt">+</button>
+              </div>
+              <label for="proThrottle">Gaz limiti <b id="proThrottleText">%100</b></label>
+              <input id="proThrottle" type="range" min="10" max="100" value="100">
+            </div>
+            <div class="feet">
+              <button id="btnDriveIgnition"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10M7 5a9 9 0 1 0 10 0"/></svg><span>Çalıştır</span></button>
+              <button id="btnBrakePedal" class="pedal-btn brake-btn">FREN</button>
+              <button id="btnGasPedal" class="pedal-btn gas-btn">GAZ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l7 7-7 7m8-14 7 7-7 7"/></svg></button>
+            </div>
           </div>
         </div>
+        <dialog id="testDialog" aria-labelledby="testTitle">
+          <h2 id="testTitle">Hız testi</h2>
+          <p id="roadStatus"></p>
+          <div class="road-times">
+            <div>0–100 km/h<strong id="road100">—</strong></div>
+            <div>0–200 km/h<strong id="road200">—</strong></div>
+            <div>400 m<strong id="road400">—</strong></div>
+          </div>
+          <div class="actions">
+            <button id="roadReset" class="btn btn-ghost">Temizle</button>
+            <button id="roadArm" class="btn btn-primary">Testi hazırla</button>
+          </div>
+          <button class="btn btn-secondary full-width" id="testClose">Sürüşe dön</button>
+        </dialog>
       </section>
 
-      <!-- 3. MOTOR GELİŞTİRME & STAGE EKRANI -->
+      <dialog id="resetDialog" aria-labelledby="resetTitle">
+        <h2 id="resetTitle">Oyun sıfırlansın mı?</h2>
+        <p>Bu tarayıcıdaki para, motorlar, yükseltmeler, rekorlar ve kariyer silinecek. Audi A3 1.5 TFSI ve 15.000 ₺ ile yeniden başlayacaksın. Bu işlem geri alınamaz.</p>
+        <div class="actions">
+          <button id="cancelReset" autofocus class="btn btn-secondary">Vazgeç</button>
+          <button id="confirmReset" class="btn btn-primary">Sil ve baştan başla</button>
+        </div>
+      </dialog>
+
       <section id="screen-upgrades" class="screen">
         <div class="section-toolbar">
           <div class="filter-pills" id="upgradeCategoryFilter">
@@ -391,32 +385,32 @@
 
     <!-- ALT NAVİGASYON ÇUBUĞU -->
     <nav class="bottom-nav" aria-label="Ana Menü">
-      <button class="nav-btn active" data-target="garage">
-        <span class="nav-icon">🏭</span>
+      <button class="nav-btn" data-target="garage">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13h-4V10H7v11zM8 14h8M8 18h8"/></svg>
         <span class="nav-lbl">GARAJ</span>
       </button>
-      <button class="nav-btn" data-target="drive">
-        <span class="nav-icon">🏎️</span>
+      <button class="nav-btn active" data-target="drive">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 17a10 10 0 1 1 20 0l-2 2H4zM12 15l5-6M6 10l1 1M12 7v1M4 15h1M19 15h1"/></svg>
         <span class="nav-lbl">SÜRÜŞ</span>
       </button>
       <button class="nav-btn" data-target="upgrades">
-        <span class="nav-icon">⚙️</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v7m0 4v7M12 3v12m0 4v2M19 3v3m0 4v11M3 10h4v4H3zM10 15h4v4h-4zM17 6h4v4h-4z"/></svg>
         <span class="nav-lbl">GELİŞTİR</span>
       </button>
       <button class="nav-btn" data-target="engines">
-        <span class="nav-icon">🔩</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h3l2-2h6v3h2v3l4-2v8l-4-2v2h-7l-3-3H5zM2 10v6M2 13h3M10 3h6M13 3v3"/></svg>
         <span class="nav-lbl">MOTORLAR</span>
       </button>
       <button class="nav-btn" data-target="dyno">
-        <span class="nav-icon">📈</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4v16h18M6 15l4-5 4 2 6-7M16 5h4v4"/></svg>
         <span class="nav-lbl">DİNO</span>
       </button>
       <button class="nav-btn" data-target="missions">
-        <span class="nav-icon">🏆</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v6q0 6-5 6T7 9zM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 15v5M8 21h8"/></svg>
         <span class="nav-lbl">GÖREVLER</span>
       </button>
       <button class="nav-btn" data-target="collection">
-        <span class="nav-icon">🏛️</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8l10-5 10 5zM3 21h18M6 11v7M12 11v7M18 11v7"/></svg>
         <span class="nav-lbl">MÜZE</span>
       </button>
     </nav>
@@ -470,8 +464,8 @@
     </div>
   </div>
 
-  <script src="./engine3d.js"></script>
-  <script src="./road.js"></script>
-  <script src="./script.js"></script>
+  <script src="./engine3d.js?v=2.2.0"></script>
+  <script src="./road.js?v=2.2.0"></script>
+  <script src="./script.js?v=2.2.0"></script>
 </body>
 </html>

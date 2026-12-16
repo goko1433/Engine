@@ -1,17 +1,18 @@
-const CACHE_NAME = "engine-evolution-v2.1.0";
+const CACHE_NAME = "engine-evolution-v2.2.0";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
-  "./style.css",
-  "./script.js",
-  "./engine3d.js",
-  "./road.js",
+  "./?v=2.2.0",
+  "./style.css?v=2.2.0",
+  "./script.js?v=2.2.0",
+  "./engine3d.js?v=2.2.0",
+  "./road.js?v=2.2.0",
   "./manifest.json"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE.map(url => new Request(url, {cache:"reload"}))))
   );
   self.skipWaiting();
 });
@@ -24,15 +25,14 @@ self.addEventListener("activate", (event) => {
           .filter((key) => key.startsWith("engine-evolution-") && key !== CACHE_NAME)
           .map((oldKey) => caches.delete(oldKey))
       )
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
+    caches.open(CACHE_NAME).then(cache => cache.match(event.request)).then((cachedResponse) => {
       if (cachedResponse) return cachedResponse;
       return fetch(event.request)
         .then((networkResponse) => {
@@ -43,7 +43,7 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           return networkResponse;
         })
-        .catch(() => event.request.mode === "navigate" ? caches.match("./index.html") : Response.error());
+        .catch(() => event.request.mode === "navigate" ? caches.open(CACHE_NAME).then(cache => cache.match("./index.html")) : Response.error());
     })
   );
 });

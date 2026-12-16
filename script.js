@@ -230,6 +230,8 @@
     lastSaveTime: Date.now()
   };
 
+  const byId = id => document.getElementById(id);
+  let resetting = false;
   let state = loadState();
 
   function loadState() {
@@ -253,6 +255,7 @@
   }
 
   function saveState() {
+    if (resetting) return;
     try {
       state.lastSaveTime = Date.now();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -679,7 +682,7 @@
     }
 
     render(rpm, temp, running, engineMeta, config) {
-      const rect = this.canvas.parentElement.getBoundingClientRect();
+      const rect = this.canvas.getBoundingClientRect();
       if (this.canvas.width !== Math.floor(rect.width) || this.canvas.height !== Math.floor(rect.height)) {
         this.canvas.width = Math.floor(rect.width);
         this.canvas.height = Math.floor(rect.height);
@@ -848,6 +851,7 @@
     gasPressed: false,
     brakePressed: false,
     clutchPressed: false,
+    load: 0,
     coolantTemp: 82,
     oilTemp: 86,
     currentBoost: 0,
@@ -878,12 +882,14 @@
     proThrottle+=(target-proThrottle)*Math.min(1,dt*(target>proThrottle?mode[0]:9));
     if(proThrottle<.005)proThrottle=0;
     const effectiveGas=proThrottle;
+    driveState.wheelSpin=false;
+    driveState.load=driveState.running ? effectiveGas*Math.min(1,driveState.rpm/specs.redline) : 0;
     if(!inDrive){driveState.gear=0;driveState.speedMs=0;}
     shiftCut=Math.max(0,shiftCut-dt);
 
     if (!driveState.running) {
       driveState.rpm = Math.max(0, driveState.rpm - 1800 * dt);
-      driveState.speedMs = Math.max(0, driveState.speedMs - 6 * dt);
+      driveState.speedMs = Math.max(0, driveState.speedMs - (driveState.brakePressed ? 11.5 : 1.2) * dt);
       driveState.currentBoost = Math.max(0, driveState.currentBoost - 1.5 * dt);
       driveState.coolantTemp += (26 - driveState.coolantTemp) * 0.03 * dt;
       driveState.oilTemp += (26 - driveState.oilTemp) * 0.025 * dt;
@@ -895,6 +901,7 @@
     // Yakıt biterse motor stop eder
     if (state.fuel <= 0.05) {
       state.fuel = 0;
+      driveState.gear = 0;
       driveState.running = false;
       showToast("⛽ Yakıt bitti! Garajdan yakıt doldurun.");
       return;
@@ -980,7 +987,7 @@
       const brakeForce = driveState.brakePressed ? engineMeta.weight * 11.5 : 0;
 
       // Hararet güç kesintisi (limp mode)
-      const overheatDerate = driveState.coolantTemp > 118 ? 0.55 : 1.0;
+      const overheatDerate = driveState.coolantTemp > 118 || driveState.oilTemp > 140 ? 0.55 : 1.0;
       const netForce = (driveForce * overheatDerate) - dragForce - rollForce - brakeForce;
 
       const accel = netForce / engineMeta.weight;
@@ -996,17 +1003,20 @@
 
     // Motor Sıcaklığı Dinamiği
     const overloadRatio = Math.max(1, specs.hp / specs.safeLimitHp);
-    const heatGen = (effectiveGas * (driveState.rpm / specs.redline) * 14.5 * specs.thermalFactor * overloadRatio);
-    const airflowCooling = (1.8 + (speedKmh / 90) * 4.2) / Math.max(0.6, specs.thermalFactor);
-    const targetTemp = 85 + (heatGen / airflowCooling) * 18;
-    driveState.coolantTemp += (targetTemp - driveState.coolantTemp) * Math.min(1, dt * 0.35);
-    driveState.oilTemp += ((driveState.coolantTemp + 6) - driveState.oilTemp) * Math.min(1, dt * 0.25);
+    // Termostat, hızla artan hava akımı ve yağın daha yavaş ısınması.
+    const load = driveState.load * overloadRatio * specs.thermalFactor;
+    const airflow = 1 + Math.min(0.55, speedKmh/360) + (weather==="cold" ? .18 : weather==="rain" ? .08 : 0);
+    const targetTemp = 87 + Math.min(63, 36 * load / airflow);
+    const targetOil = 91 + Math.min(80, 43 * load) + .25 * (driveState.coolantTemp-87);
+    driveState.coolantTemp += (targetTemp-driveState.coolantTemp) * dt / 10;
+    driveState.oilTemp += (targetOil-driveState.oilTemp) * dt / 17;
 
     // Hararet hasarı kontrolü
     const knock=Math.max(0,specs.hp/specs.safeLimitHp-1)*effectiveGas;
     if(knock>.15 && driveState.rpm>specs.redline*.7)config.health=Math.max(5,config.health-knock*dt*.35);
-    if (driveState.coolantTemp > 116) {
-      const dmg = ((driveState.coolantTemp - 116) * 0.45 / specs.durabilityFactor) * dt;
+    const excess = Math.max(driveState.coolantTemp - 116, driveState.oilTemp - 138);
+    if (excess > 0) {
+      const dmg = (excess * 0.45 / specs.durabilityFactor) * dt;
       config.health = Math.max(5, config.health - dmg);
     }
 
@@ -1221,6 +1231,7 @@
 
     document.getElementById("uiMoney").textContent = formatMoney(state.money);
     document.getElementById("uiOdometer").textContent = state.odometer.toFixed(1);
+    byId("liveLayout").textContent = engineMeta.layout + " · " + (engineMeta.asp==="NA" ? "ATMOSFERİK" : engineMeta.asp.toUpperCase());
     document.getElementById("headerEngineName").textContent = `${engineMeta.brand} ${engineMeta.name} (${specs.hp} HP)`;
 
     document.getElementById("garageEngineBrand").textContent = `${engineMeta.brand.toUpperCase()} • ${engineMeta.code} (${engineMeta.year})`;
@@ -1262,18 +1273,18 @@
     document.getElementById("driveBoostVal").textContent = `${driveState.currentBoost.toFixed(2)} bar`;
     document.getElementById("driveCoolantVal").textContent = `${Math.round(driveState.coolantTemp)} °C`;
     document.getElementById("driveOilVal").textContent = `${Math.round(driveState.oilTemp)} °C`;
-    document.getElementById("driveLiveHpVal").textContent = `${driveState.running ? liveCurve.hp : 0} HP`;
-    document.getElementById("driveLiveTqVal").textContent = `${driveState.running ? liveCurve.torque : 0} Nm`;
+    document.getElementById("driveLiveHpVal").textContent = `${driveState.running ? Math.round(liveCurve.hp) : 0} HP`;
+    document.getElementById("driveLiveTqVal").textContent = `${driveState.running ? Math.round(liveCurve.torque) : 0} Nm`;
     document.getElementById("sessionEarned").textContent = `+${formatMoney(driveState.sessionMoney)}`;
     document.getElementById("sessionKm").textContent = `${driveState.sessionKm.toFixed(2)} km`;
 
     const heatRiskEl = document.getElementById("driveHeatRisk");
     const banner = document.getElementById("overheatBanner");
-    if (driveState.coolantTemp > 114) {
+    if (driveState.coolantTemp > 114 || driveState.oilTemp > 135) {
       heatRiskEl.textContent = "KRİTİK!";
       heatRiskEl.style.color = "#ef4444";
       banner.classList.remove("hidden");
-    } else if (driveState.coolantTemp > 100) {
+    } else if (driveState.coolantTemp > 105 || driveState.oilTemp > 125) {
       heatRiskEl.textContent = "YÜKSEK";
       heatRiskEl.style.color = "#f59e0b";
       banner.classList.add("hidden");
@@ -1287,48 +1298,9 @@
     if (driveState.wheelSpin) tcEl.classList.add("active");
     else tcEl.classList.remove("active");
 
-    drawRpmArcGauge(driveState.rpm, specs.redline);
-  }
-
-  function drawRpmArcGauge(rpm, redline) {
-    const canvas = document.getElementById("rpmGaugeCanvas");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    const w = canvas.width;
-    const h = canvas.height;
-    const cx = w / 2;
-    const cy = h / 2;
-    const r = 92;
-
-    ctx.clearRect(0, 0, w, h);
-    const startAngle = 0.75 * Math.PI;
-    const endAngle = 2.25 * Math.PI;
-    const ratio = Math.min(1, Math.max(0, rpm / redline));
-    const currentAngle = startAngle + (endAngle - startAngle) * ratio;
-
-    // Arka yay
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, startAngle, endAngle);
-    ctx.strokeStyle = "rgba(255,255,255,0.1)";
-    ctx.lineWidth = 14;
-    ctx.lineCap = "round";
-    ctx.stroke();
-
-    // Redline bölgesi
-    const redStart = startAngle + (endAngle - startAngle) * 0.85;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, redStart, endAngle);
-    ctx.strokeStyle = "rgba(230, 57, 70, 0.35)";
-    ctx.lineWidth = 14;
-    ctx.stroke();
-
-    // Aktif devir yayı
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, startAngle, currentAngle);
-    ctx.strokeStyle = ratio > 0.85 ? "#e63946" : "#ff5500";
-    ctx.lineWidth = 14;
-    ctx.lineCap = "round";
-    ctx.stroke();
+    byId("tank").textContent = "Yakıt %" + Math.round(state.fuel);
+    const fraction = driveState.rpm / specs.redline;
+    shiftLights.forEach((lamp,i) => lamp.classList.toggle("lit", fraction > i/shiftLights.length));
   }
 
   /* ------------------------------------------------------------------------
@@ -1515,6 +1487,9 @@
           showToast(`🎉 ${eng.brand} ${eng.name} garajınıza eklendi!`);
         }
         state.activeEngineId = eng.id;
+        driveState.coolantTemp = 82;
+        driveState.oilTemp = 86;
+        driveState.currentBoost = 0;
         driveState.running = false;
         driveState.rpm = 0;
         driveState.speedMs = 0;
@@ -1675,6 +1650,13 @@
         document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
         document.getElementById(`screen-${target}`).classList.add("active");
 
+        const main = document.querySelector(".main-viewport");
+        main.classList.toggle("driving",target==="drive");
+        main.scrollTop = 0;
+        if (target==="garage" || target==="drive") {
+          dockMotor(target);
+          updateHeaderAndGarageUI();
+        }
         if (target === "upgrades") renderUpgradesScreen();
         if (target === "engines") renderEnginesCatalog();
         if (target === "dyno") renderDynoScreen(false);
@@ -1686,13 +1668,15 @@
     // Ses Aç/Kapat
     document.getElementById("btnAudioToggle").addEventListener("click", () => {
       const active = audioEngine.toggle();
-      document.getElementById("audioIcon").textContent = active ? "🔊" : "🔇";
+      byId("audioIcon").firstElementChild.setAttribute("d",active ? "M16 8q4 4 0 8M19 5q7 7 0 14" : "M16 9l6 6m-6 0 6-6");
+      byId("btnAudioToggle").setAttribute("aria-pressed",active);
       showToast(active ? "🔊 Gerçek zamanlı motor sesi aktif" : "🔇 Motor sesi kapatıldı");
     });
 
     // Garaj Kontrolleri
     const toggleIgnition = () => {
       audioEngine.init();
+      if(!driveState.running && state.fuel<=.05) return showToast("Garajdan yakıt doldur.");
       driveState.running = !driveState.running;
       if (driveState.running) {
         driveState.rpm = getActiveEngineMeta().idle;
@@ -1702,7 +1686,7 @@
         driveState.gear = 0;
         showToast("🛑 Motor durduruldu.");
       }
-      document.getElementById("btnEngineStart").textContent = driveState.running ? "🛑 STOP ET" : "🔑 ÇALIŞTIR";
+      ignitionUI();
     };
 
     document.getElementById("btnEngineStart").addEventListener("click", toggleIgnition);
@@ -1710,28 +1694,66 @@
 
     document.getElementById("btnRevPulse").addEventListener("click", () => {
       audioEngine.init();
-      if (!driveState.running) {
-        driveState.running = true;
-        driveState.rpm = getActiveEngineMeta().idle;
-        audioEngine.playStarter();
-        document.getElementById("btnEngineStart").textContent = "🛑 STOP ET";
-      }
+      if (!driveState.running) toggleIgnition();
+      if (!driveState.running) return;
       driveState.revPulseTimer = 0.75;
     });
 
     let viewer3D;
     try {viewer3D=new window.EnginePro3D("engine3dCanvas");} catch(e){const old=document.getElementById("engine3dCanvas");old.replaceWith(old.cloneNode());viewer3D=new Engine3DViewer("engine3dCanvas");document.getElementById("proRenderTag").textContent="MEKANİK LAB / 2D";}
     bindPro();
-    document.getElementById("btnExplodeView").addEventListener("click", () => {
-      viewer3D.exploded = !viewer3D.exploded;
-      showToast(viewer3D.exploded ? "🔍 Parça inceleme görünümü açık" : "🔩 Standart montaj görünümü");
+    function dockMotor(target) {
+      const drive = target==="drive";
+      byId(drive ? "motorDock" : "engineCanvasWrapper").prepend(viewer3D.canvas);
+      viewer3D.zoom = drive ? 1 : Number(byId("engineZoomSlider").value);
+    }
+    dockMotor("drive");
+    const parts = byId("partsToggle");
+    function syncParts() {
+      parts.setAttribute("aria-pressed",viewer3D.exploded);
+      parts.textContent=viewer3D.exploded ? "Birleştir" : "Parçalar";
+      byId("btnExplodeView").textContent=viewer3D.exploded ? "BİRLEŞTİR" : "PARÇALARI AYIR";
+    }
+    for (const button of [parts,byId("btnExplodeView")]) {
+      button.onclick=()=>{ viewer3D.exploded=!viewer3D.exploded; syncParts(); };
+    }
+    const switches = [byId("driveFlow"), byId("garageFlow")];
+    for (const button of switches) {
+      button.hidden = !viewer3D.gl;
+      button.onclick=()=>{
+        viewer3D.flow=!viewer3D.flow;
+        switches.forEach(b=>b.setAttribute("aria-pressed",viewer3D.flow));
+      };
+    }
+    byId("resetGame").onclick=()=>byId("resetDialog").showModal();
+    byId("cancelReset").onclick=()=>byId("resetDialog").close();
+    byId("confirmReset").onclick=()=>{
+      resetting=true;
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        resetting=false;
+        byId("resetDialog").close();
+        return showToast("Kayıt silinemedi. Tarayıcı depolamasını kontrol et.");
+      }
+      location.reload();
+    };
+    // A reset in another tab must also stop that tab from restoring its old save.
+    window.addEventListener("storage",e=>{
+      if(e.key===STORAGE_KEY && e.newValue===null){
+        resetting=true;
+        location.reload();
+      }
     });
+    window.addEventListener("pagehide",saveState);
+    document.addEventListener("visibilitychange",()=>{if(document.hidden) saveState()});
 
     document.getElementById("btnResetView").addEventListener("click", () => {
-      viewer3D.rotY = 0.55;
-      viewer3D.rotX = 0.32;
+      viewer3D.rotY = -0.54;
+      viewer3D.rotX = 0.27;
       viewer3D.zoom = 1.0;
       viewer3D.exploded = false;
+      syncParts();
       document.getElementById("engineZoomSlider").value = "1";
     });
 
@@ -1760,6 +1782,7 @@
       state.money -= cost;
       cfg.health = 100;
       driveState.coolantTemp = 84;
+      driveState.oilTemp = 88;
       saveState();
       updateHeaderAndGarageUI();
       showToast("🔧 Motor revizyonu tamamlandı!");
@@ -1803,11 +1826,22 @@
         driveState[key] = false;
         el.classList.remove("pressed");
       };
-      el.addEventListener("touchstart", press, { passive: false });
-      el.addEventListener("touchend", release);
-      el.addEventListener("touchcancel", release);
-      el.addEventListener("mousedown", press);
-      window.addEventListener("mouseup", release);
+      el.addEventListener("pointerdown",e=>{
+        if (e.button!==0) return;
+        el.setPointerCapture(e.pointerId);
+        if(key==="gasPressed" && !driveState.running) toggleIgnition();
+        press(e);
+      });
+      for (const event of ["pointerup","pointercancel","lostpointercapture"]) el.addEventListener(event,release);
+      el.addEventListener("contextmenu", e=>e.preventDefault());
+      el.addEventListener("keydown",e=>{
+        if(!e.repeat && (e.key===" " || e.key==="Enter")){
+          if(key==="gasPressed" && !driveState.running) toggleIgnition();
+          press(e);
+        }
+      });
+      el.addEventListener("keyup",release);
+      el.addEventListener("blur",()=>{if(!el.matches(":active"))release()});
     };
 
     bindHold(document.getElementById("btnGasPedal"), "gasPressed");
@@ -1826,17 +1860,14 @@
       if (driveState.gear > 0) driveState.gear--;
     });
 
-    document.getElementById("btnTransAuto").addEventListener("click", () => {
-      driveState.manualMode = false;
-      document.getElementById("btnTransAuto").classList.add("active");
-      document.getElementById("btnTransManual").classList.remove("active");
-    });
-
-    document.getElementById("btnTransManual").addEventListener("click", () => {
-      driveState.manualMode = true;
-      document.getElementById("btnTransManual").classList.add("active");
-      document.getElementById("btnTransAuto").classList.remove("active");
-    });
+    const trans=byId("transSwitch");
+    trans.onclick=()=>{
+      driveState.manualMode=!driveState.manualMode;
+      driveState.clutchPressed=false;
+      trans.setAttribute("aria-pressed",driveState.manualMode);
+      trans.textContent=driveState.manualMode ? "Manuel" : "Otomatik";
+      document.querySelector(".manual").hidden=!driveState.manualMode;
+    };
 
     // Geliştirme Kategori Filtreleri
     document.querySelectorAll("#upgradeCategoryFilter .filter-chip").forEach((chip) => {
@@ -1943,9 +1974,19 @@
   // Service Worker Kaydı (GitHub Pages Uyumlu Göreli Yol)
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      navigator.serviceWorker.register("./sw.js", {updateViaCache:"none"}).catch(() => {});
     });
   }
+
+  let ignitionShown;
+  function ignitionUI(){
+    if(ignitionShown===driveState.running) return;
+    ignitionShown=driveState.running;
+    byId("btnEngineStart").textContent=ignitionShown ? "DURDUR" : "ÇALIŞTIR";
+    byId("btnDriveIgnition").classList.toggle("on",ignitionShown);
+    byId("btnDriveIgnition").querySelector("span").textContent=ignitionShown ? "Durdur" : "Çalıştır";
+  }
+  const shiftLights=Array.from({length:32},()=>byId("proShift").appendChild(document.createElement("i")));
 
   // Başlatma
   initBrandFilter();
@@ -1968,14 +2009,17 @@
 
     stepSimulation(dt);
     if(window.EngineRoad)window.EngineRoad.tick(dt,driveState,getActiveEngineMeta(),document.getElementById("weatherSelect").value,document.getElementById("screen-drive").classList.contains("active"));
-    document.querySelectorAll("#proShift i").forEach((e,i)=>e.classList.toggle("lit",driveState.rpm/getActiveEngineMeta().redline>(i+1)/11));
-    if(document.getElementById("screen-garage").classList.contains("active")) viewer3D.render(
-      driveState.rpm,
-      driveState.coolantTemp,
-      driveState.running,
-      getActiveEngineMeta(),
-      getActiveConfig(), dt
-    );
+    ignitionUI();
+    const garage=byId("screen-garage").classList.contains("active");
+    if (garage) {
+      byId("garageWater").textContent=Math.round(driveState.coolantTemp)+" °C";
+      byId("garageOil").textContent=Math.round(driveState.oilTemp)+" °C";
+      byId("hudTempTag").textContent=byId("garageWater").textContent;
+    }
+    if (garage || byId("screen-drive").classList.contains("active")) {
+      viewer3D.render(driveState.rpm,driveState.coolantTemp,driveState.running,
+        getActiveEngineMeta(),getActiveConfig(),dt,driveState.oilTemp,driveState.load,driveState.currentBoost);
+    }
 
     saveAccumulator += dt;
     if (saveAccumulator >= 5) {
