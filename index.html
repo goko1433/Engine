@@ -67,7 +67,7 @@
             </div>
 
             <div class="canvas-wrapper" id="engineCanvasWrapper">
-              <canvas id="engine3dCanvas"></canvas>
+              <canvas id="engine3dCanvas"></canvas><span class="pro-tag" id="proRenderTag">3D MEKANİK LAB</span>
               <div class="canvas-hud-top">
                 <span class="hud-chip" id="hudLayoutTag">I4 TURBO</span>
                 <span class="hud-chip" id="hudBoostTag">0.85 BAR</span>
@@ -179,7 +179,7 @@
           </div>
 
           <!-- ANA GÖSTERGE PANELİ -->
-          <div class="cluster-panel">
+          <div class="pro-panel"><div id="proModes" class="pro-modes"><button data-mode="eco">ECO</button><button data-mode="street" class="active">STREET</button><button data-mode="sport">SPORT</button><button data-mode="race">RACE</button></div><label class="pro-throttle">GAZ LİMİTİ <b id="proThrottleText">%100</b><input id="proThrottle" type="range" min="10" max="100" value="100"><small>Gaz pedalına basılı tutarak uygula</small></label><div id="proShift" class="pro-shift"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="cluster-panel">
             <div class="gauge-block rpm-block">
               <canvas id="rpmGaugeCanvas" width="240" height="240"></canvas>
               <div class="gauge-center-readout">
@@ -470,6 +470,7 @@
     </div>
   </div>
 
+  <script src="./engine3d.js"></script>
   <script src="./script.js"></script>
 </body>
 </html>

@@ -1,9 +1,10 @@
-const CACHE_NAME = "engine-evolution-v1.0.0";
+const CACHE_NAME = "engine-evolution-v2.0.0";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
   "./style.css",
   "./script.js",
+  "./engine3d.js",
   "./manifest.json"
 ];
 
@@ -19,7 +20,7 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key.startsWith("engine-evolution-") && key !== CACHE_NAME)
           .map((oldKey) => caches.delete(oldKey))
       )
     )
@@ -41,7 +42,7 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           return networkResponse;
         })
-        .catch(() => caches.match("./index.html"));
+        .catch(() => event.request.mode === "navigate" ? caches.match("./index.html") : Response.error());
     })
   );
 });

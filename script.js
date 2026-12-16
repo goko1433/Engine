@@ -332,7 +332,8 @@
       v -= f / df;
     }
     const aeroTopKmh = v * 3.6;
-    const gearLimitedKmh = (232 + (peakHp - 150) * 0.145) * topSpeedGearMult;
+    const tr=transmission(engineMeta,config);
+    const gearLimitedKmh=redline/60*2*Math.PI*tr.radius/(tr.finalDrive*tr.ratios[tr.ratios.length-1])*3.6;
     const topSpeedKmh = Math.round(Math.min(aeroTopKmh, gearLimitedKmh));
 
     // Gerçekçi 0-100 km/h hesabı
@@ -842,14 +843,11 @@
     revPulseTimer: 0
   };
 
-  function getGearRatios(config) {
-    const gLvl = config.upgrades.gearbox || 0;
-    if (gLvl >= 5) {
-      return [0, 3.45, 2.28, 1.68, 1.32, 1.06, 0.88, 0.74]; // 7 İleri
-    }
-    return [0, 3.60, 2.18, 1.52, 1.15, 0.92, 0.76]; // 6 İleri
-  }
-
+  function transmission(meta,cfg){const diesel=meta.fuel==="diesel",exotic=meta.baseHp>=450||meta.cyl>=8;return {finalDrive:diesel?3.45:exotic?3.65:3.85,radius:exotic ? .345 : .315,ratios:(cfg.upgrades.gearbox||0)>=5?[0,3.45,2.28,1.68,1.32,1.06,.88,.74]:diesel?[0,3.77,2.09,1.32,.98,.76,.62]:exotic?[0,3.1,2.15,1.58,1.19,.94,.78,.63]:[0,3.6,2.18,1.52,1.15,.92,.76]}}
+  function getGearRatios(config){return transmission(getActiveEngineMeta(),config).ratios}
+  const proModes={eco:[2.6,.57,.72],street:[4.5,.79,.92],sport:[7,.91,1],race:[11,.96,1]};
+  let proMode="street",proThrottle=0,shiftCut=0;
+  function bindPro(){document.querySelectorAll("#proModes button").forEach(b=>b.addEventListener("click",()=>{proMode=b.dataset.mode;document.querySelectorAll("#proModes button").forEach(x=>x.classList.toggle("active",x===b))}));const input=document.getElementById("proThrottle");input.addEventListener("input",()=>document.getElementById("proThrottleText").textContent="%"+input.value);const release=()=>{driveState.gasPressed=driveState.brakePressed=driveState.clutchPressed=false;proThrottle=0;document.querySelectorAll(".pressed").forEach(x=>x.classList.remove("pressed"));};window.addEventListener("blur",release);document.addEventListener("visibilitychange",()=>{if(document.hidden)release()});document.querySelectorAll(".nav-btn").forEach(x=>x.addEventListener("click",release));}
   function stepSimulation(dt) {
     const engineMeta = getActiveEngineMeta();
     const config = getActiveConfig();
@@ -861,7 +859,13 @@
       driveState.revPulseTimer = Math.max(0, driveState.revPulseTimer - dt);
     }
 
-    const effectiveGas = driveState.gasPressed || driveState.revPulseTimer > 0 ? 1.0 : 0.0;
+    const mode=proModes[proMode],inDrive=document.getElementById("screen-drive").classList.contains("active");
+    const target=!inDrive&&driveState.revPulseTimer>0?1:inDrive&&driveState.gasPressed?Number(document.getElementById("proThrottle").value)/100:0;
+    proThrottle+=(target-proThrottle)*Math.min(1,dt*(target>proThrottle?mode[0]:9));
+    if(proThrottle<.005)proThrottle=0;
+    const effectiveGas=proThrottle;
+    if(!inDrive){driveState.gear=0;driveState.speedMs=0;}
+    shiftCut=Math.max(0,shiftCut-dt);
 
     if (!driveState.running) {
       driveState.rpm = Math.max(0, driveState.rpm - 1800 * dt);
@@ -883,17 +887,17 @@
 
     const ratios = getGearRatios(config);
     const maxGear = ratios.length - 1;
-    const finalDrive = 3.45;
-    const wheelRadius = 0.325; // metre
+    const {finalDrive,radius:wheelRadius}=transmission(engineMeta,config);
 
     // Otomatik şanzıman vites yönetimi
-    if (!driveState.manualMode) {
+    if (!driveState.manualMode && inDrive) {
       if (effectiveGas > 0 && driveState.gear === 0) {
         driveState.gear = 1;
       }
       if (driveState.gear > 0) {
-        if (driveState.rpm > specs.redline * 0.93 && driveState.gear < maxGear) {
+        if (driveState.rpm > specs.redline * mode[1] && driveState.gear < maxGear) {
           driveState.gear++;
+          shiftCut=.15;
           audioEngine.playBlowOff(driveState.currentBoost);
         } else if (driveState.rpm < specs.idleRpm + 950 && driveState.gear > 1 && driveState.speedMs > 3) {
           driveState.gear--;
@@ -905,7 +909,7 @@
 
     // Turbo basıncı dinamiği
     const targetBoost = effectiveGas > 0 && driveState.rpm > 1700
-      ? specs.boost * Math.min(1, (driveState.rpm - 1400) / 2200)
+      ? specs.boost * mode[2] * effectiveGas * Math.min(1, (driveState.rpm - 1400) / 2200)
       : 0;
 
     if (driveState.currentBoost > 0.5 && targetBoost === 0 && driveState.currentBoost - targetBoost > 0.35) {
@@ -916,7 +920,7 @@
     // Boşta veya debriyaj basılıyken serbest devirlenme
     if (driveState.gear === 0 || driveState.clutchPressed) {
       if (effectiveGas > 0) {
-        driveState.rpm += (specs.redline * 1.45) * dt;
+        driveState.rpm += (specs.redline * 1.45 * effectiveGas) * dt;
         if (driveState.rpm >= specs.redline) {
           driveState.rpm = specs.redline - 140; // Kesici sekmesi
         }
@@ -937,7 +941,8 @@
       if (driveState.rpm > specs.redline) driveState.rpm = specs.redline;
 
       const curve = evaluateCurveAtRpm(driveState.rpm, specs, engineMeta);
-      const wheelTorque = curve.torque * effectiveGas * gearRatio * specs.drivetrainEff;
+      const spool=specs.boost>0 ? .55+.45*Math.min(1,driveState.currentBoost/specs.boost) : 1;
+      const wheelTorque=curve.torque*effectiveGas*spool*(shiftCut>0 ? .12 : 1)*(coupledRpm>specs.redline ? 0 : 1)*gearRatio*specs.drivetrainEff;
       let driveForce = wheelTorque / wheelRadius;
 
       // Hava durumu ve tutunma limiti
@@ -1692,7 +1697,9 @@
       driveState.revPulseTimer = 0.75;
     });
 
-    const viewer3D = new Engine3DViewer("engine3dCanvas");
+    let viewer3D;
+    try {viewer3D=new window.EnginePro3D("engine3dCanvas");} catch(e){const old=document.getElementById("engine3dCanvas");old.replaceWith(old.cloneNode());viewer3D=new Engine3DViewer("engine3dCanvas");document.getElementById("proRenderTag").textContent="MEKANİK LAB / 2D";}
+    bindPro();
     document.getElementById("btnExplodeView").addEventListener("click", () => {
       viewer3D.exploded = !viewer3D.exploded;
       showToast(viewer3D.exploded ? "🔍 Parça inceleme görünümü açık" : "🔩 Standart montaj görünümü");
@@ -1937,12 +1944,13 @@
     lastFrame = now;
 
     stepSimulation(dt);
-    viewer3D.render(
+    document.querySelectorAll("#proShift i").forEach((e,i)=>e.classList.toggle("lit",driveState.rpm/getActiveEngineMeta().redline>(i+1)/11));
+    if(document.getElementById("screen-garage").classList.contains("active")) viewer3D.render(
       driveState.rpm,
       driveState.coolantTemp,
       driveState.running,
       getActiveEngineMeta(),
-      getActiveConfig()
+      getActiveConfig(), dt
     );
 
     saveAccumulator += dt;
