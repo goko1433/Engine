@@ -1076,3 +1076,34 @@ dialog h2{margin:6px 0 16px;font-size:24px;letter-spacing:-.8px}
   .manual button:first-child{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){.gas-btn.pressed svg{animation:none}}
+
+/* Sprint league */
+#holdGas{min-width:80px;color:#b3f0ff;border-color:#346a82;background:#142b3d}
+#holdGas[aria-pressed=true]{background:#0f493e;color:#98ffda;border-color:#53dcb7}
+#btnGasPedal.locked{background:linear-gradient(110deg,#82ffd0,#29c5a4);border-color:#95ffdb;box-shadow:0 0 18px #26e4a536}
+#leagueBox{position:relative;overflow:hidden;margin:13px 0;padding:13px;border-radius:13px;background:radial-gradient(ellipse at 95% 5%,#374c65,transparent 56%),#0e1724;border:1px solid #364961}
+#leagueInfo{position:relative;display:grid;gap:5px;z-index:1;font-size:12px;font-weight:700}
+#leagueInfo small{font-size:10px;letter-spacing:1.5px}
+#leagueInfo strong{color:white;font-size:16px;letter-spacing:-.3px}
+#leagueBox svg{position:absolute;right:3%;top:11px;width:31%;transform:skew(-7deg)}
+#leagueBar{display:flex;gap:5px;margin:12px 0}
+#leagueBar i{flex:1;height:4px;transform:skew(-20deg);background:#36475c}
+#leagueBar .won{background:#4adba3}
+#leagueBar .next{background:currentColor}
+#leagueStart{background:#e8f1ff;color:#112234;padding:10px}
+#rolling{color:#8feaff;text-align:center;font-size:12px;margin:9px auto}
+#testDialog p{margin:8px 0;font-size:13px}
+#testDialog h2{margin-bottom:8px}
+#testDialog .actions{margin:10px 0}
+#testDialog .btn{padding-block:10px}
+#roadReset{margin-top:4px}
+@media(max-width:370px),(orientation:landscape) and (max-width:760px){
+  #holdGas{min-width:70px;font-size:11px}
+  .gearbox{gap:5px}
+  #leagueInfo strong{font-size:14px}
+}
+@media(max-height:670px){
+  #testDialog{max-height:95dvh;padding:12px}
+  #leagueBox{padding:9px;margin-block:8px}
+  #leagueBar{margin:8px 0}
+}

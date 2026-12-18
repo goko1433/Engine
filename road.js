@@ -241,7 +241,7 @@ function draw(weather){
       const z=5/(10+ahead),[x,y]=at(z,-3.55),s=w*z*.21;
       c.save();c.translate(x,y);c.scale(s,s);c.globalAlpha=.83;
       rect("#07131d",-.54,-.135,1.08,.13);
-      poly("#54ecff",[-.52,-.09],[-.5,-.44],[-.34,-.52],[-.21,-.69],[.21,-.69],[.34,-.52],[.5,-.44],[.52,-.09]);
+      poly(run.opponent?.paint||"#54ecff",[-.52,-.09],[-.5,-.44],[-.34,-.52],[-.21,-.69],[.21,-.69],[.34,-.52],[.5,-.44],[.52,-.09]);
       poly("#162c46",[-.32,-.47],[-.2,-.66],[.2,-.66],[.32,-.47]);
       rect("#0f344b",-.49,-.39,.98,.15);
       rect("#ff3762",-.47,-.365,.94,.037);
@@ -259,19 +259,43 @@ function draw(weather){
     line("#dfedff63",.8,[x,y],[x-3,y+10]);
   }
 }
+const league=[
+  {name:"Poyraz",time:18.50,bonus:2000,paint:"#5bdecc",shape:1.62},
+  {name:"Şimşek",time:16.25,bonus:4000,paint:"#ffb559",shape:1.46},
+  {name:"Bora",time:14.80,bonus:7500,paint:"#7eafff",shape:1.56},
+  {name:"Volkan",time:12.80,bonus:12500,paint:"#ff7286",shape:1.40},
+  {name:"Kasırga",time:12.20,bonus:20000,paint:"#c799ff",shape:1.50}
+].map((opponent,index)=>({...opponent,index}));
+function opponent(){
+  return league[Math.min(league.length-1,hooks.rank?.()||0)];
+}
+function showLeague(busy){
+  const rank=hooks.rank?.()||0, next=opponent(),done=rank>=league.length;
+  $("leagueBox").hidden=!!run;
+  if(run)return;
+  $("leagueBox").style.color=next.paint;
+  $("leagueStage").textContent=done?"SPRİNT LİGİ • ŞAMPİYON":"SPRİNT LİGİ  ·  "+(rank+1)+" / 5";
+  $("leagueTarget").textContent=next.name+"  ·  "+fmt(next.time);
+  $("leagueBonus").textContent=done?"5 rakibi de geçtin":"Galibiyet  +"+next.bonus.toLocaleString("tr-TR")+" ₺";
+  $("leagueStart").textContent=done?"Finali tekrar oyna":next.name+" ile yarış";
+  $("leagueStart").disabled=busy;
+  const bars=$("leagueBar").children||[];
+  for(let i=0;i<bars.length;i++)bars[i].className=i<rank?"won":i===rank?"next":"";
+}
 let hooks={},scene="",noticeUntil=0;
 function record(){return hooks.record?.(scene)}
 function bind(api={}){
   hooks=api;
-  $("testOpen").onclick=()=>{show();$("testDialog").showModal()};
+  $("testOpen").onclick=()=>{$("testDialog").showModal();show()};
   $("testClose").onclick=()=>$("testDialog").close();
-  function arm(sprint){
+  function arm(sprint,opponent=null){
     if(run || (lastSpeed>.01&&!completed))return;
     if(completed)hooks.reset?.();
     lastSpeed=path=elapsed=0;
-    run={sprint,armed:true,t:0,dist:0,z100:null,z200:null,q:null,trace:[0],best:record()};
+    run={sprint,opponent,armed:true,t:0,dist:0,z100:null,z200:null,q:null,trace:[0],best:record()};
     completed=null;noticeUntil=0;show();$("testDialog").close();
   }
+  $("leagueStart").onclick=()=>arm(true,opponent());
   $("roadArm").onclick=()=>arm(true);
   $("longRun").onclick=()=>arm(false);
   $("roadReset").onclick=()=>{run=completed=null;noticeUntil=0;show()};
@@ -284,6 +308,7 @@ function bind(api={}){
 }
 function rival(r){
   // Distance samples every 100 ms, with an interpolated final segment.
+  if(r.opponent)return 400*Math.pow(Math.min(1,r.t/r.opponent.time),r.opponent.shape);
   if(!r.best?.trace?.length)return 400*Math.pow(Math.min(1,r.t/18),1.47);
   const a=r.best.trace,i=Math.floor(r.t*10);
   if(r.t>=r.best.time)return 400;
@@ -293,13 +318,16 @@ function rival(r){
 function show(){
   const r=run||completed, sprint=r?.sprint!==false, best=record();
   const busy=(lastSpeed>.01&&!completed)||!!run;
-  $("roadArm").textContent=completed?"Tekrar · 400 m":"400 m yarış";
+  if($("testDialog").open)showLeague(busy);
+  $("rolling").hidden=!r?.rolling;
+  if(r?.rolling)$("rolling").textContent="100–200  ·  "+fmt(r.rolling)+"    /    Rekor  "+fmt(r.splitBest);
+  $("roadArm").textContent=completed?"Serbest · 400 m":"Serbest sprint";
   $("roadArm").disabled=$("longRun").disabled=busy;
   $("roadReset").hidden=!r;
   $("roadReset").textContent=run?"Ölçümü iptal et":"Sonucu gizle";
-  $("testTitle").textContent=sprint?"400 m sprint":"0–200 km/sa testi";
+  $("testTitle").textContent=r?.opponent?"400 m • "+r.opponent.name:sprint?"400 m sprint":"0–200 km/sa testi";
   $("raceName").textContent=($("roadTrack").selectedOptions?.[0]?.text||"Pist")+" / "+($("weatherSelect").selectedOptions?.[0]?.text||"");
-  $("raceBest").textContent=best?"400 m rekorun   "+fmt(best.time):"İlk rakip  ·  18,00 sn";
+  $("raceBest").textContent=r?.opponent?"Rakibin süresi  "+fmt(r.opponent.time):best?"400 m rekorun   "+fmt(best.time):"Serbest sprint  ·  18,00 sn";
   $("roadStatus").textContent=run?(r.armed?"Hazır. Kalkış için gaz ver.":"Ölçüm sürüyor."):
     (r?.summary||(best?"Aynı motor, pist ve hava koşullarında kendi rekoruna karşı yarış.":"İlk yarışı bitir, sonra kendi rekorunla yarış. Her motorda ilk finiş ve 20, 16, 12 saniye hedefleri için 750’şer ₺ kazan."))+
     (!completed&&lastSpeed>.01?" Yeni kalkış için frenle dur.":"");
@@ -316,22 +344,31 @@ function show(){
     const gap=Math.round(r.dist-rival(r));
     $("raceProgress").value=r.dist;
     $("raceLeft").textContent=r.armed?"Gaz ver":sprint?Math.ceil(400-r.dist)+" m":"0–200";
-    $("raceDelta").textContent=r.armed?(sprint?"400 m sprint":"Hız testi"):sprint?
+    $("raceDelta").textContent=r.armed?(r.opponent?r.opponent.name+" · "+fmt(r.opponent.time):sprint?"400 m sprint":"Hız testi"):sprint?
       (gap===0?"Başa baş":Math.abs(gap)+" m "+(gap>0?"öndesin":"geridesin")):fmt(r.z100);
   }
 }
 function finish(r,success){
+  hooks.stop?.();
   run=null;completed=r;noticeUntil=elapsed+4;
   let msg="Test yarım kaldı";
   if(success){
     if(r.sprint){
       const pb=!r.best||r.q<r.best.time;
-      const delta=r.q-(r.best?.time??18);
+      const delta=r.q-(r.opponent?.time??r.best?.time??18);
       const reward=hooks.finish?.(scene,r,pb)||0;
       msg=(pb?"Yeni rekor":delta>0?"Geride":"Berabere")+(reward?"  +"+reward+" ₺":"");
       r.summary=(r.best?"Önceki rekoruna":"18 sn hedefine")+" göre "+Math.abs(delta).toFixed(2)+" sn "+(delta<=0?"hızlısın.":"yavaşsın.")+(reward?" Sprint ödülü +"+reward+" ₺.":"");
+      if(r.opponent){
+        const win=delta<0;
+        msg=win?"Kazandın":delta===0?"Berabere":"Rakip kazandı";
+        if(reward)msg+=" +"+reward+" ₺";
+        r.summary=msg+". "+r.opponent.name+" ile fark "+Math.abs(delta).toFixed(2)+" sn."+(pb?" Yeni kişisel rekor!":"");
+      }
     }else{
       msg="Hız testi bitti";r.summary=msg;
+      r.rolling=r.z200-r.z100;
+      r.splitBest=hooks.split?.(r.rolling)||r.rolling;
     }
   }else r.summary=msg+".";
   $("raceLeft").textContent=msg;
@@ -378,7 +415,7 @@ function tick(dt,s,meta,weather,active){
   if(performance.now()-lastDraw>16){
     lastDraw=performance.now();draw(weather);
     $("roadG").textContent=((v-prev)/Math.max(.001,dt)/9.81).toFixed(2)+" G";
-    if(lastDraw-lastHud>=65&&(run||$("testDialog").open||!$("raceHud").hidden)){
+    if(lastDraw-lastHud>=65&&(run||!$("raceHud").hidden||($("testDialog").open&&$("roadArm").disabled!==((v>.01&&!completed)||!!run)))){
       lastHud=lastDraw;show();
     }
   }

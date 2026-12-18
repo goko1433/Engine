@@ -871,9 +871,26 @@
   function getGearRatios(config){return transmission(getActiveEngineMeta(),config).ratios}
   const proModes={eco:[2.6,.57,.72],street:[4.5,.79,.92],sport:[7,.91,1],race:[11,.96,1]};
   let proMode="street",proThrottle=0,shiftCut=0;
+  let lockedGas=false;
+  function setLockedGas(on){
+    if(lockedGas===on)return;
+    lockedGas=on;
+    const button=byId("holdGas");
+    button.setAttribute("aria-pressed",String(on));
+    button.textContent=on?"Gazı bırak":"Sabit gaz";
+    byId("btnGasPedal").classList.toggle("locked",on);
+    if(!on)proThrottle=0;
+  }
   function raceHooks(){
     return {
+      stop:()=>setLockedGas(false),
+      rank:()=>state.leagueWins||0,
+      split:t=>{
+        if(!state.bestRolling||state.bestRolling>t){state.bestRolling=t;saveState()}
+        return state.bestRolling;
+      },
       reset:()=>{
+        setLockedGas(false);
         Object.assign(driveState,{speedMs:0,gear:0,rpm:driveState.running?getActiveEngineMeta().idle:0,
           currentBoost:0,gasPressed:false,brakePressed:false,clutchPressed:false,wheelSpin:false});
         shiftCut=proThrottle=0;
@@ -890,7 +907,11 @@
         const medals=state.sprintMedals ||= {};
         const id=state.activeEngineId;
         const level=1+[20,16,12].filter(t=>r.q<=t).length;
-        const reward=Math.max(0,level-(medals[id]||0))*750;
+        let reward=Math.max(0,level-(medals[id]||0))*750;
+        if(r.opponent && r.q<r.opponent.time && r.opponent.index===(state.leagueWins||0)){
+          state.leagueWins=r.opponent.index+1;
+          reward+=r.opponent.bonus;
+        }
         medals[id]=Math.max(medals[id]||0,level);
         state.money+=reward;driveState.sessionMoney+=reward;
         audioEngine.mix?.cue(true);
@@ -945,7 +966,7 @@
     });
   }
 
-  function bindPro(){document.querySelectorAll("#proModes button").forEach(b=>b.addEventListener("click",()=>{proMode=b.dataset.mode;document.querySelectorAll("#proModes button").forEach(x=>x.classList.toggle("active",x===b))}));const input=document.getElementById("proThrottle");input.addEventListener("input",()=>document.getElementById("proThrottleText").textContent="%"+input.value);const release=()=>{driveState.gasPressed=driveState.brakePressed=driveState.clutchPressed=false;proThrottle=0;document.querySelectorAll(".pressed").forEach(x=>x.classList.remove("pressed"));};window.addEventListener("blur",release);document.addEventListener("visibilitychange",()=>{if(document.hidden)release()});document.querySelectorAll(".nav-btn").forEach(x=>x.addEventListener("click",release));}
+  function bindPro(){document.querySelectorAll("#proModes button").forEach(b=>b.addEventListener("click",()=>{proMode=b.dataset.mode;document.querySelectorAll("#proModes button").forEach(x=>x.classList.toggle("active",x===b))}));const input=document.getElementById("proThrottle");input.addEventListener("input",()=>document.getElementById("proThrottleText").textContent="%"+input.value);const release=()=>{setLockedGas(false);driveState.gasPressed=driveState.brakePressed=driveState.clutchPressed=false;proThrottle=0;document.querySelectorAll(".pressed").forEach(x=>x.classList.remove("pressed"));};window.addEventListener("blur",release);document.addEventListener("visibilitychange",()=>{if(document.hidden)release()});document.querySelectorAll(".nav-btn").forEach(x=>x.addEventListener("click",release));}
   function stepSimulation(dt) {
     const engineMeta = getActiveEngineMeta();
     const config = getActiveConfig();
@@ -958,7 +979,8 @@
     }
 
     const mode=proModes[proMode],inDrive=document.getElementById("screen-drive").classList.contains("active");
-    const target=!inDrive&&driveState.revPulseTimer>0?1:inDrive&&driveState.gasPressed?Number(document.getElementById("proThrottle").value)/100:0;
+    const target=!inDrive&&driveState.revPulseTimer>0?1:inDrive&&!driveState.brakePressed&&(driveState.gasPressed||lockedGas)?
+      (driveState.manualMode?1:Number(document.getElementById("proThrottle").value)/100):0;
     proThrottle+=(target-proThrottle)*Math.min(1,dt*(target>proThrottle?mode[0]:9));
     if(proThrottle<.005)proThrottle=0;
     const effectiveGas=proThrottle;
@@ -980,6 +1002,7 @@
 
     // Yakıt biterse motor stop eder
     if (state.fuel <= 0.05) {
+      setLockedGas(false);
       state.fuel = 0;
       driveState.gear = 0;
       driveState.running = false;
@@ -1099,6 +1122,7 @@
     // Hararet hasarı kontrolü
     const knock=Math.max(0,specs.hp/specs.safeLimitHp-1)*effectiveGas;
     if(knock>.15 && driveState.rpm>specs.redline*.7)config.health=Math.max(5,config.health-knock*dt*.35);
+    if(lockedGas && (driveState.coolantTemp>114 || driveState.oilTemp>135))setLockedGas(false);
     const excess = Math.max(driveState.coolantTemp - 116, driveState.oilTemp - 138);
     if (excess > 0) {
       const dmg = (excess * 0.45 / specs.durabilityFactor) * dt;
@@ -1675,7 +1699,7 @@
     });
 
     const achGrid = document.getElementById("achievementsGrid");
-    byId("recordsSummary").textContent=state.maxSpeedRecord+" km/h"+(state.bestZeroHundred?" · 0–100 / "+state.bestZeroHundred.toFixed(2)+" sn":"");
+    byId("recordsSummary").textContent=state.maxSpeedRecord+" km/h"+(state.bestZeroHundred?" · 0–100 / "+state.bestZeroHundred.toFixed(2)+" sn":"")+(state.bestRolling?" · 100–200 / "+state.bestRolling.toFixed(2)+" sn":"");
     achGrid.innerHTML = "";
 
     ACHIEVEMENTS_DB.forEach((a) => {
@@ -1763,6 +1787,7 @@
     const toggleIgnition = () => {
       audioEngine.init();
       if(!driveState.running && state.fuel<=.05) return showToast("Garajdan yakıt doldur.");
+      setLockedGas(false);
       driveState.running = !driveState.running;
       if (driveState.running) {
         driveState.rpm = getActiveEngineMeta().idle;
@@ -1775,6 +1800,15 @@
       ignitionUI();
     };
 
+    byId("holdGas").onclick=()=>{
+      if(lockedGas)return setLockedGas(false);
+      if(driveState.manualMode||driveState.brakePressed)return;
+      if(!driveState.running)toggleIgnition();
+      if(driveState.running)setLockedGas(true);
+    };
+    for(const id of ["testOpen","settingsOpen","transSwitch"]){
+      byId(id).addEventListener("click",()=>setLockedGas(false));
+    }
     document.getElementById("btnEngineStart").addEventListener("click", toggleIgnition);
     document.getElementById("btnDriveIgnition").addEventListener("click", toggleIgnition);
 
@@ -1905,6 +1939,7 @@
       const press = (e) => {
         e.preventDefault();
         audioEngine.init();
+        setLockedGas(false);
         driveState[key] = true;
         el.classList.add("pressed");
       };

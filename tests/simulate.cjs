@@ -25,6 +25,8 @@ load(src + `
   const times=[];
   window.EngineRoad.bind(typeof raceHooks==="function"?raceHooks():{});
   window.simulate=n=>{
+    const leagueTest=typeof byId('leagueStart').onclick==='function';
+    if(leagueTest){metrics.wins=[0,0,0,0,0];metrics.payoutErrors=0}
     for(let j=0;j<n;j++){
       metrics.drivers++;
       const meta=rand()<.5?ENGINES_DB[0]:pick(ENGINES_DB);
@@ -46,7 +48,9 @@ load(src + `
       const ratios=getGearRatios(cfg);
       window.EngineRoad.tick(.05,s,meta,weather,true);
       byId('roadReset').onclick();
-      byId('roadArm').onclick();
+      const rank=j%5;
+      state.leagueWins=rank;
+      byId(leagueTest?'leagueStart':'roadArm').onclick();
       let spun=false,hit100=false;
       for(let k=0;k<900;k++){
         s.gasPressed=k>=reaction && (k<hesitate||k>hesitate+9);
@@ -60,6 +64,12 @@ load(src + `
         if(r?.q!=null){
           metrics.reached400++;times.push(r.q);
           if(run)metrics.unfinishedAt400++;
+          if(leagueTest){
+            const won=Number(r.q<r.opponent.time);
+            metrics.wins[rank]+=won;
+            const expected=15000+s.sessionMoney;
+            if(state.leagueWins!==rank+won||Math.abs(state.money-expected)>.001)metrics.payoutErrors++;
+          }
           break;
         }
       }
