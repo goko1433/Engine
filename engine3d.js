@@ -46,7 +46,11 @@ init(){
       float gloss=pow(max(0.,dot(n,normalize(vec3(-.3,.55,1.)))),24.);
       float strip=smoothstep(.93,.99,abs(dot(n,normalize(vec3(.1,.2,1.)))));
       vec3 light=vec3(.36,.39,.45)+vec3(.76,.74,.69)*key+vec3(.36,.56,.8)*edge;
-      gl_FragColor=vec4(color*light+vec3(.6*gloss+.16*strip)+max(color-1.,0.),1.);
+      float rim=pow(1.-clamp(abs(n.z),0.,1.),2.);
+      vec3 reflected=mix(vec3(.23,.46,.75),vec3(1.,.38,.13),smoothstep(-.75,.8,n.x));
+      float chrome=smoothstep(.1,.67,color.b);
+      vec3 finish=color*light+vec3(.6*gloss+.16*strip)+max(color-1.,0.);
+      gl_FragColor=vec4(finish+reflected*rim*(.16+.56*chrome),1.);
     }`));
   g.linkProgram(p);
   if(!g.getProgramParameter(p,g.LINK_STATUS)) throw Error(g.getProgramInfoLog(p));
@@ -198,9 +202,14 @@ render(rpm,water,running,meta,cfg,dt=.016,oil=86,load=0,boost=0){
         p(x,y,cz,.126,.025,.126,side<0?exhaust:steel,true);
         axle(x,cam-.037*cos(angle),cz-.037*sin(angle),.102,.128,bearing);
       }
-      if(running && t<1.45){
+      if(running && t<1.75 && e<.65){
         const gap=cap-.06-piston-.145;
-        p(x,piston+.145+gap/2,0,.34,gap,.34,[1.65,1.1-t*.52,.09],true);
+        const flame=(1-t/1.75)*(.52+.48*load);
+        p(x,piston+.145+gap/2,0,.32,gap,.32,[1.05+flame,.18+flame,.04],true);
+        for(const side of [-1,1]){
+          p(x+side*.192,piston+.145+gap/2,.09,.015,gap,.18,[.5+flame,.16+.36*flame,.08]);
+        }
+        p(x,piston+.145+gap/2,.161,.13*flame,gap*.95,.024,[1.9,1.24,.34],true);
       }
       for(const side of [-1,1])p(x+.18,cam+.224+e*.25,side*.125,.043,.028,.043,silver,true);
     }

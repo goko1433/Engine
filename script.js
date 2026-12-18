@@ -410,16 +410,17 @@
 
     init() {
       if (this.ctx) {
-        if (this.ctx.state === "suspended") this.ctx.resume();
+        if (this.ctx.state !== "running") this.ctx.resume().catch(()=>{});
         return;
       }
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
 
-      this.ctx = new AudioCtx();
+      try{this.ctx = new AudioCtx()}catch{return}
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = 0.0;
-      this.masterGain.connect(this.ctx.destination);
+      this.mix=new window.DriveSound(this.ctx,state.mix);
+      this.masterGain.connect(this.mix.motor);
 
       this.filterNode = this.ctx.createBiquadFilter();
       this.filterNode.type = "lowpass";
@@ -467,8 +468,10 @@
 
     toggle() {
       this.init();
+      if(!this.ctx)return false;
       this.enabled = !this.enabled;
-      if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+      this.mix.enable(this.enabled);
+      if (this.ctx && this.ctx.state !== "running") this.ctx.resume().catch(()=>{});
       if (!this.enabled && this.masterGain && this.ctx) {
         this.masterGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
       }
@@ -476,7 +479,7 @@
     }
 
     playStarter() {
-      if (!this.enabled) return;
+      if (!this.enabled || !this.ctx) return;
       this.init();
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
@@ -487,7 +490,7 @@
       gain.gain.setValueAtTime(0.18, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.mix.motor);
       osc.start(now);
       osc.stop(now + 0.45);
     }
@@ -495,7 +498,9 @@
     playBlowOff(boost) {
       if (!this.enabled || !this.ctx || boost < 0.4) return;
       const now = this.ctx.currentTime;
-      const bufferSize = this.ctx.sampleRate * 0.28;
+      if(now-(this.ventAt??-1)<.3)return;
+      this.ventAt=now;
+      const bufferSize = Math.ceil(this.ctx.sampleRate * 0.28);
       const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
       const data = buffer.getChannelData(0);
       for (let i = 0; i < bufferSize; i++) {
@@ -515,13 +520,14 @@
 
       noise.connect(bandpass);
       bandpass.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.mix.motor);
       noise.start(now);
     }
 
     update(rpm, throttle, boost, engineMeta, config, running) {
-      if (!this.enabled || !this.ctx || !this.masterGain) return;
+      if (!this.enabled || !this.ctx || !this.masterGain || document.hidden) return;
       const now = this.ctx.currentTime;
+      this.mix.update(driveState,byId("weatherSelect").value,shiftCut);
       if (!running) {
         this.masterGain.gain.setTargetAtTime(0, now, 0.08);
         return;
@@ -547,8 +553,8 @@
 
       // Turbo ıslığı
       if (boost > 0.1) {
-        this.turboOsc.frequency.setTargetAtTime(1400 + boost * 1900 + (rpm / 8000) * 1200, now, 0.05);
-        this.turboGain.gain.setTargetAtTime(Math.min(0.08, boost * 0.032 * (0.3 + throttle * 0.7)), now, 0.05);
+        this.turboOsc.frequency.setTargetAtTime(700 + Math.min(boost,2.5) * 870 + (rpm / 8000) * 730, now, 0.05);
+        this.turboGain.gain.setTargetAtTime(Math.min(0.048, boost * 0.021 * (0.3 + throttle * 0.7)), now, 0.05);
       } else {
         this.turboGain.gain.setTargetAtTime(0, now, 0.05);
       }
@@ -865,6 +871,80 @@
   function getGearRatios(config){return transmission(getActiveEngineMeta(),config).ratios}
   const proModes={eco:[2.6,.57,.72],street:[4.5,.79,.92],sport:[7,.91,1],race:[11,.96,1]};
   let proMode="street",proThrottle=0,shiftCut=0;
+  function raceHooks(){
+    return {
+      reset:()=>{
+        Object.assign(driveState,{speedMs:0,gear:0,rpm:driveState.running?getActiveEngineMeta().idle:0,
+          currentBoost:0,gasPressed:false,brakePressed:false,clutchPressed:false,wheelSpin:false});
+        shiftCut=proThrottle=0;
+        document.querySelectorAll(".pedal-btn.pressed").forEach(el=>el.classList.remove("pressed"));
+      },
+      record:key=>state.sprints?.[key],
+      signal:()=>audioEngine.mix?.cue(false),
+      hundred:t=>{
+        if(!state.bestZeroHundred||t<state.bestZeroHundred){state.bestZeroHundred=t;saveState()}
+      },
+      finish:(key,r,pb)=>{
+        const results=state.sprints ||= {};
+        if(pb)results[key]={time:r.q,trace:r.trace};
+        const medals=state.sprintMedals ||= {};
+        const id=state.activeEngineId;
+        const level=1+[20,16,12].filter(t=>r.q<=t).length;
+        const reward=Math.max(0,level-(medals[id]||0))*750;
+        medals[id]=Math.max(medals[id]||0,level);
+        state.money+=reward;driveState.sessionMoney+=reward;
+        audioEngine.mix?.cue(true);
+        saveState();updateHeaderAndGarageUI();
+        return reward;
+      }
+    };
+  }
+  function bindSettings(){
+    const dialog=byId("settings");
+    byId("settingsOpen").onclick=()=>dialog.showModal();
+    byId("settingsClose").onclick=()=>dialog.close();
+    byId("btnAdminOpen").addEventListener("click",()=>dialog.close());
+    byId("mixToggle").onclick=()=>byId("btnAudioToggle").click();
+    byId("mixToggle").textContent="Sesi aç";
+    const prefs=state.mix ||= {motorVol:75,roadVol:52,musicVol:24};
+    for(const id of ["motorVol","roadVol","musicVol"]){
+      const input=byId(id);
+      input.value=prefs[id];
+      input.oninput=()=>{
+        prefs[id]=Number(input.value);
+        if(!audioEngine.enabled)byId("btnAudioToggle").click();
+        audioEngine.mix?.levels(prefs);
+      };
+      input.onchange=saveState;
+    }
+    byId("assist").checked=state.assist!==false;
+    byId("assist").onchange=e=>{state.assist=e.target.checked;saveState()};
+    const keys={KeyW:"btnGasPedal",ArrowUp:"btnGasPedal",KeyS:"btnBrakePedal",ArrowDown:"btnBrakePedal",KeyE:"btnGearUp",KeyQ:"btnGearDown",KeyM:"btnAudioToggle"};
+    const down=new Set();
+    function handle(e){
+      const id=keys[e.code],press=e.type==="keydown";
+      if(!id||e.ctrlKey||e.altKey||e.metaKey)return;
+      const button=byId(id);
+      if(press){
+        if(!byId("screen-drive").classList.contains("active")||document.querySelector("dialog[open],.modal-backdrop:not(.hidden)")||e.target.matches("input,select,textarea"))return;
+        e.preventDefault();
+        if(e.repeat)return;
+        if(!button.classList.contains("pedal-btn")){
+          if(id==="btnAudioToggle"||driveState.manualMode)button.click();
+          return;
+        }
+        down.add(e.code);
+      }else if(!down.delete(e.code))return;
+      button.dispatchEvent(new KeyboardEvent(e.type,{key:" ",cancelable:true}));
+    }
+    window.addEventListener("keydown",handle);
+    window.addEventListener("keyup",handle);
+    document.addEventListener("visibilitychange",()=>{
+      if(document.hidden)audioEngine.ctx?.suspend().catch(()=>{});
+      else if(audioEngine.enabled)audioEngine.ctx?.resume().catch(()=>{});
+    });
+  }
+
   function bindPro(){document.querySelectorAll("#proModes button").forEach(b=>b.addEventListener("click",()=>{proMode=b.dataset.mode;document.querySelectorAll("#proModes button").forEach(x=>x.classList.toggle("active",x===b))}));const input=document.getElementById("proThrottle");input.addEventListener("input",()=>document.getElementById("proThrottleText").textContent="%"+input.value);const release=()=>{driveState.gasPressed=driveState.brakePressed=driveState.clutchPressed=false;proThrottle=0;document.querySelectorAll(".pressed").forEach(x=>x.classList.remove("pressed"));};window.addEventListener("blur",release);document.addEventListener("visibilitychange",()=>{if(document.hidden)release()});document.querySelectorAll(".nav-btn").forEach(x=>x.addEventListener("click",release));}
   function stepSimulation(dt) {
     const engineMeta = getActiveEngineMeta();
@@ -912,6 +992,11 @@
     driveState.gear=Math.max(0,Math.min(maxGear,driveState.gear));
     const {finalDrive,radius:wheelRadius}=transmission(engineMeta,config);
 
+    // Only assist the initial manual launch from a standstill in a sprint.
+    if(inDrive && driveState.manualMode && driveState.gasPressed && !driveState.clutchPressed &&
+        driveState.gear===0 && driveState.speedMs<.01 && state.assist!==false && window.EngineRoad?.launch()){
+      driveState.gear=1;
+    }
     // Otomatik şanzıman vites yönetimi
     if (!driveState.manualMode && inDrive) {
       if (effectiveGas > 0 && driveState.gear === 0) {
@@ -920,9 +1005,9 @@
       if (driveState.gear > 0) {
         if (shiftCut<=0 && driveState.rpm > specs.redline * mode[1] && driveState.gear < maxGear) {
           driveState.gear++;
-          shiftCut=.15;
+          shiftCut=.15-(config.upgrades.tcu||0)*.006;
           audioEngine.playBlowOff(driveState.currentBoost);
-        } else if (driveState.rpm < specs.idleRpm + 950 && driveState.gear > 1 && driveState.speedMs > 3) {
+        } else if (driveState.rpm < specs.idleRpm + 950 && driveState.gear > 1 && shiftCut<=0) {
           driveState.gear--;
         } else if (driveState.speedMs < 0.5 && effectiveGas === 0) {
           driveState.gear = 0;
@@ -1590,7 +1675,7 @@
     });
 
     const achGrid = document.getElementById("achievementsGrid");
-    document.getElementById("recordsSummary").textContent = `Rekor Hız: ${state.maxSpeedRecord} km/h`;
+    byId("recordsSummary").textContent=state.maxSpeedRecord+" km/h"+(state.bestZeroHundred?" · 0–100 / "+state.bestZeroHundred.toFixed(2)+" sn":"");
     achGrid.innerHTML = "";
 
     ACHIEVEMENTS_DB.forEach((a) => {
@@ -1670,7 +1755,8 @@
       const active = audioEngine.toggle();
       byId("audioIcon").firstElementChild.setAttribute("d",active ? "M16 8q4 4 0 8M19 5q7 7 0 14" : "M16 9l6 6m-6 0 6-6");
       byId("btnAudioToggle").setAttribute("aria-pressed",active);
-      showToast(active ? "🔊 Gerçek zamanlı motor sesi aktif" : "🔇 Motor sesi kapatıldı");
+      byId("mixToggle").textContent=active?"Sesi kapat":"Sesi aç";
+      if(!audioEngine.ctx)showToast("Bu tarayıcı ses çıkışını açamadı.");
     });
 
     // Garaj Kontrolleri
@@ -1681,7 +1767,7 @@
       if (driveState.running) {
         driveState.rpm = getActiveEngineMeta().idle;
         audioEngine.playStarter();
-        showToast("🔑 Motor çalıştırıldı!");
+        
       } else {
         driveState.gear = 0;
         showToast("🛑 Motor durduruldu.");
@@ -1991,7 +2077,8 @@
   // Başlatma
   initBrandFilter();
   const viewer3D = bindUIEvents();
-  if(window.EngineRoad)window.EngineRoad.bind();
+  if(window.EngineRoad)window.EngineRoad.bind(raceHooks());
+  bindSettings();
   checkOfflineEarnings();
   updateHeaderAndGarageUI();
   renderUpgradesScreen();
@@ -2004,11 +2091,14 @@
   let saveAccumulator = 0;
 
   function mainLoop(now) {
-    const dt = Math.min(0.05, (now - lastFrame) / 1000);
+    const dt = Math.max(0,Math.min(0.2, (now - lastFrame) / 1000));
     lastFrame = now;
 
-    stepSimulation(dt);
-    if(window.EngineRoad)window.EngineRoad.tick(dt,driveState,getActiveEngineMeta(),document.getElementById("weatherSelect").value,document.getElementById("screen-drive").classList.contains("active"));
+    const steps=Math.max(1,Math.ceil(dt/.05));
+    for(let i=0;i<steps;i++){
+      stepSimulation(dt/steps);
+      window.EngineRoad?.tick(dt/steps,driveState,getActiveEngineMeta(),byId("weatherSelect").value,byId("screen-drive").classList.contains("active"));
+    }
     ignitionUI();
     const garage=byId("screen-garage").classList.contains("active");
     if (garage) {
@@ -2016,7 +2106,7 @@
       byId("garageOil").textContent=Math.round(driveState.oilTemp)+" °C";
       byId("hudTempTag").textContent=byId("garageWater").textContent;
     }
-    if (garage || byId("screen-drive").classList.contains("active")) {
+    if (garage || (byId("screen-drive").classList.contains("active") && !byId("wide").matches("[aria-pressed=true]"))) {
       viewer3D.render(driveState.rpm,driveState.coolantTemp,driveState.running,
         getActiveEngineMeta(),getActiveConfig(),dt,driveState.oilTemp,driveState.load,driveState.currentBoost);
     }

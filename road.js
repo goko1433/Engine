@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const $=id=>document.getElementById(id);
-let path=0,elapsed=0,lastSpeed=0,run=null,completed=null,lastDraw=0,engineId="";
+let path=0,elapsed=0,lastSpeed=0,run=null,completed=null,lastDraw=0,lastHud=0;
 const fmt=v=>v==null?"—":v.toFixed(2)+" sn";
 function draw(weather){
   const el=$("roadCanvas"),w=el.clientWidth,h=el.clientHeight;
@@ -13,7 +13,7 @@ function draw(weather){
   }
   const c=el.getContext("2d");
   c.setTransform(d,0,0,d,0,0);
-  const type=$("roadTrack").value,night=type==="night",alpine=type==="alpine";
+  const type=$("roadTrack").value,bridge=type==="bridge",night=type==="night",alpine=type==="alpine";
   const rain=weather==="rain",cold=weather==="cold",hy=h*.445;
   const sin=Math.sin,cos=Math.cos;
   function poly(color,...points){
@@ -32,6 +32,7 @@ function draw(weather){
     colors.forEach((s,i)=>g.addColorStop(i/(colors.length-1),s));
     rect(g,0,y,w,hh);
   }
+  if(!bridge){
   gradient(0,hy,...(night?["#081027","#222951","#925479"]:rain?["#2e4159","#72889e","#bbc3ce"]:
     cold?["#275086","#81bfea","#deeeff"]:["#215386","#719dd2","#ffb788","#ffe2b6"]));
   if(!rain){
@@ -60,7 +61,61 @@ function draw(weather){
     }
   }
   gradient(hy,h-hy,night?"#151b28":"#32454d",night?"#131724":"#25322c");
-  const bend=sin(path/(alpine?115:340))*(alpine?.24:.073);
+  }
+  if(bridge){
+    // The far shore moves slowly. Reflections move separately from the deck.
+    const sx=w*(.765+.045*sin(path/520)),sy=hy*.72;
+    gradient(0,hy,...(rain?["#18293e","#516886","#b3a5af"]:cold?["#1c3868","#91abdd","#e3faff"]:["#241f50","#734584","#e57371","#ffb066","#ffda90"]));
+    const sun=c.createRadialGradient(sx,sy,1,sx,sy,hy*.83);
+    sun.addColorStop(0,"#fff8ae");sun.addColorStop(.34,"#ffc66691");sun.addColorStop(1,"#ff666600");
+    if(!rain){
+      rect(sun,0,0,w,hy);
+      c.fillStyle="#fff4c6";c.beginPath();c.arc(sx,sy,hy*.132,0,7);c.fill();
+      for(let i=0;i<48;i++)rect("#ffe5ed65",w*(.5+.49*sin(i*123)),hy*(.23+.21*cos(i*9)),1.2,1.2);
+    }
+    for(let i=0;i<28;i++){
+      const x=w*((i*.159+elapsed*.001)%1.28-.15),y=hy*(.46+.24*sin(i*99));
+      poly(rain?"#b2b8d819":"#ffcfaf33",[x,y],[x+w*.079,y-hy*.015],[x+w*(.15+.07*cos(i)),y+1],[x+w*.054,y+hy*.009]);
+    }
+    for(let j=0;j<3;j++){
+      const pts=[[0,hy+1]];
+      for(let i=0;i<=100;i++){
+        const f=i/100,t=f*10+j*3+path/800;
+        pts.push([f*w,hy*(.81+j*.07+.043*sin(t)+.023*sin(t*2.7)+.01*cos(t*19))]);
+      }
+      poly(["#69446490","#583352b0","#292441"][j],...pts,[w,hy+1]);
+    }
+    for(let i=0;i<120;i++){
+      const x=(w*(i*.618%1)-path*.022%w+w)%w,hh=hy*(.03+.075*Math.abs(sin(i*7)));
+      rect("#342b48",x,hy-hh,w*.016,hh+1);
+      if(i%3)rect("#ffba6a",x,hy-hh*.6,1.4,1.2);
+    }
+    // Domes and minarets above the waterfront.
+    const mx=w*(.155-.046*sin(path/500)),u=Math.min(hy*.145,w*.053);
+    for(const j of [-1,1,0]){
+      const x=mx+j*u*.68,y=hy-u*(j?.83:1.18),r=u*(j?.38:.62);
+      c.fillStyle="#302740";c.beginPath();c.arc(x,y,r,Math.PI,Math.PI*2);c.fill();
+      rect("#302740",x-r,y-.5,r*2,hy-y+1);
+      for(let k=-1;k<=1;k++)rect("#ffae69",x+k*r*.52,y+.08*u,.055*u,.15*u);
+    }
+    for(const j of [-1.34,-.94,.94,1.34]){
+      const x=mx+j*u,y=hy-u*(Math.abs(j)>1?1.93:2.3);
+      rect("#2c233c",x-.05*u,y,.1*u,hy-y);
+      poly("#2c233c",[x-.06*u,y+1],[x,y-u*.49],[x+.06*u,y+1]);
+      for(const z of [.04,.38])rect("#2c233c",x-.09*u,y+z*u,.18*u,.09*u);
+    }
+    gradient(hy,h-hy,"#c0757d","#47365e","#152339","#0e1424");
+    for(let i=0;i<135;i++){
+      const t=(i*.613+elapsed*.034)%1,y=hy+t*(h-hy);
+      rect("#ffd0af40",(i*381+elapsed*4)%w,y,w*.055*(.3+t),.8);
+      if(!rain)rect("#ffda8880",sx+sin(i*7+elapsed)*w*(.015+t*.12),y,w*.045*(.4+t),1.15);
+    }
+    const bx=(w*.87+elapsed*3)%(w*1.3)-w*.1,by=hy*1.12;
+    poly("#232338",[bx-u,by],[bx+u,by],[bx+.76*u,by+.23*u],[bx-.72*u,by+.23*u]);
+    rect("#ffcb91",bx-.59*u,by-.18*u,1.22*u,u*.18);
+    rect("#362c46",bx-.17*u,by-.43*u,u*.25,u*.25);
+  }
+  const bend=bridge?0:sin(path/(alpine?115:340))*(alpine?.24:.073);
   // Project lane offsets about a curved perspective centreline.
   function at(z,lane){
     return [w*(.5+bend*(1-z)**2+.112*z*lane),hy+z*(h-hy)];
@@ -74,8 +129,8 @@ function draw(weather){
     poly(color,...left,...right);
   }
   const asphalt=c.createLinearGradient(0,hy,0,h);
-  asphalt.addColorStop(0,night?"#333148":rain?"#a1afbf":"#777788");
-  asphalt.addColorStop(.38,night?"#1d2234":"#424853");
+  asphalt.addColorStop(0,bridge?"#a26974":night?"#333148":rain?"#a1afbf":"#777788");
+  asphalt.addColorStop(.38,bridge?"#44384f":night?"#1d2234":"#424853");
   asphalt.addColorStop(1,"#1c232e");
   strip(asphalt,-5.8,5.8,0,1,30);
   for(const side of [-1,1]){
@@ -110,11 +165,57 @@ function draw(weather){
       }
     }
   }
+  if(bridge){
+    // Twin pylons on a periodic viaduct. Project every suspender from its road distance.
+    const offset=18-path%112;
+    for(let n=2;n>=-1;n--){
+      const m=offset+n*112;
+      if(m+112<5)continue;
+      for(const side of [-1,1]){
+        let old;
+        for(let j=0;j<=28;j++){
+          const dz=m+4*j;
+          if(dz<4)continue;
+          const z=5/dz,[x,y]=at(z,side*6.3);
+          const top=y-z*w*(.235+1.05*(2*j/28-1)**2);
+          if(j%2===0)line("#292237",Math.max(.62,1.7*z),[x,y],[x,top]);
+          if(old)line("#302238",Math.max(1.1,w*z*.025),old,[x,top]);
+          old=[x,top];
+          rect("#ffb66c",x-1,top-1,2,2);
+        }
+      }
+      if(m<4)continue;
+      const z=5/m,[x,y]=at(z,0),s=w*z,yy=y-1.28*s;
+      for(const side of [-1,1]){
+        const a=x+side*.707*s;
+        rect("#211c32",a-s*.057,yy-.05*s,.114*s,s*1.52);
+        rect("#763949",a-side*s*.05,yy-.046*s,.022*s,1.345*s);
+        rect("#ff765b",a-side*s*.041,yy,.011*s,s*1.27);
+        rect("#ff4040",a-s*.014,yy-.075*s,.028*s,s*.023);
+      }
+      for(const k of [0,.48]){
+        rect("#2d2239",x-.68*s,yy+s*k,1.36*s,.09*s);
+        rect("#c25459",x-.66*s,yy+s*(k+.073),1.32*s,.012*s);
+      }
+    }
+  }
+  if(rain||bridge||night){
+    for(const side of [-1,1]){
+      strip(bridge?"#ff835438":"#99caff28",side*4.94,side*5.2,.01,1,20);
+      for(let i=0;i<26;i++){
+        const z=5/(5+((i*4+100-path%100)%100)),[x,y]=at(z,side*5.14);
+        const a=z*w*(rain?.142:.085);
+        const glow=c.createRadialGradient(x,y,0,x,y,a);
+        glow.addColorStop(0,bridge?"#ff893d97":"#84caff88");glow.addColorStop(1,"#ee796400");
+        rect(glow,x-a,y-a,a*2,a*2);
+      }
+    }
+  }
   // Passing traffic stays in the adjacent lanes.
-  if(!alpine){
+  if(!alpine&&!run?.sprint){
     for(const side of [-1,1]){
       for(let i=0;i<3;i++){
-        const m=((i*90+(side<0?18:29)+elapsed*(side<0?26:19)-path)%270+270)%270;
+        const m=((i*90+(side<0?12:19)+elapsed*(side<0?26:19)-path)%270+270)%270;
         if(m<2||m>150)continue;
         const z=5/m,[x,y]=at(z,side*3.55),s=w*z*.2;
         const paint=["#bec8d3","#a82e22","#266088"][(i+(side<0?1:0))%3];
@@ -128,6 +229,27 @@ function draw(weather){
       }
     }
   }
+  if(run?.sprint){
+    const left=400-run.dist;
+    if(left<130&&left>4){
+      for(let j=0;j<2;j++)for(let i=-9;i<9;i++)
+        strip((i+j)%2?"#f8eee6":"#111929",i*.58,(i+1)*.58,5/(left+j*.55),5/(left+j*.55+.55));
+    }
+    const ahead=rival(run)-run.dist;
+    // Slightly elevated chase view keeps the adjacent rival visible when level.
+    if(ahead>-7){
+      const z=5/(10+ahead),[x,y]=at(z,-3.55),s=w*z*.21;
+      c.save();c.translate(x,y);c.scale(s,s);c.globalAlpha=.83;
+      rect("#07131d",-.54,-.135,1.08,.13);
+      poly("#54ecff",[-.52,-.09],[-.5,-.44],[-.34,-.52],[-.21,-.69],[.21,-.69],[.34,-.52],[.5,-.44],[.52,-.09]);
+      poly("#162c46",[-.32,-.47],[-.2,-.66],[.2,-.66],[.32,-.47]);
+      rect("#0f344b",-.49,-.39,.98,.15);
+      rect("#ff3762",-.47,-.365,.94,.037);
+      rect("#162433",-.43,-.18,.86,.105);
+      rect("#f1ffff",-.13,-.27,.26,.085);
+      c.restore();
+    }
+  }
   if(night){
     const glow=c.createRadialGradient(w/2,h,0,w/2,h,h*.56);
     glow.addColorStop(0,"#fff9dc73");glow.addColorStop(1,"#fff6b000");rect(glow,0,hy,w,h-hy);
@@ -137,51 +259,129 @@ function draw(weather){
     line("#dfedff63",.8,[x,y],[x-3,y+10]);
   }
 }
-function bind(){
-  $("testOpen").onclick=()=>$("testDialog").showModal();
+let hooks={},scene="",noticeUntil=0;
+function record(){return hooks.record?.(scene)}
+function bind(api={}){
+  hooks=api;
+  $("testOpen").onclick=()=>{show();$("testDialog").showModal()};
   $("testClose").onclick=()=>$("testDialog").close();
-  $("roadArm").onclick=()=>{
-    run={armed:true,ready:lastSpeed<.3,t:0,dist:0,z100:null,z200:null,q:null};
-    completed=null;show();$("testDialog").close();
+  function arm(sprint){
+    if(run || (lastSpeed>.01&&!completed))return;
+    if(completed)hooks.reset?.();
+    lastSpeed=path=elapsed=0;
+    run={sprint,armed:true,t:0,dist:0,z100:null,z200:null,q:null,trace:[0],best:record()};
+    completed=null;noticeUntil=0;show();$("testDialog").close();
+  }
+  $("roadArm").onclick=()=>arm(true);
+  $("longRun").onclick=()=>arm(false);
+  $("roadReset").onclick=()=>{run=completed=null;noticeUntil=0;show()};
+  $("wide").onclick=()=>{
+    const big=document.querySelector(".cockpit").classList.toggle("wide");
+    $("wide").setAttribute("aria-pressed",big);
+    $("wide").setAttribute("aria-label",big?"Motoru göster":"Yolu genişlet");
   };
-  $("roadReset").onclick=()=>{run=completed=null;show()};
-  $("roadTrack").onchange=()=>{path=elapsed=0;run=completed=null;show()};
   show();
 }
+function rival(r){
+  // Distance samples every 100 ms, with an interpolated final segment.
+  if(!r.best?.trace?.length)return 400*Math.pow(Math.min(1,r.t/18),1.47);
+  const a=r.best.trace,i=Math.floor(r.t*10);
+  if(r.t>=r.best.time)return 400;
+  if(i>=a.length-1)return a.at(-1)+(400-a.at(-1))*(r.t-i/10)/Math.max(.001,r.best.time-i/10);
+  return a[i]+(a[i+1]-a[i])*(r.t*10-i);
+}
 function show(){
-  const r=run||completed;
-  $("roadStatus").textContent=!r?"Dururken testi hazırla ve kalkış için gaz ver.":r.armed?"Hazır · Dur ve kalkış yap":run?"Ölçüm sürüyor":"Test bitti";
-  $("testLabel").textContent=!run?(completed?"Sonuçlar":"Hız testi"):run.armed?(run.ready?"Hazır":"Dur ve kalk"):run.z100?fmt(run.z100):run.t.toFixed(1)+" sn";
+  const r=run||completed, sprint=r?.sprint!==false, best=record();
+  const busy=(lastSpeed>.01&&!completed)||!!run;
+  $("roadArm").textContent=completed?"Tekrar · 400 m":"400 m yarış";
+  $("roadArm").disabled=$("longRun").disabled=busy;
+  $("roadReset").hidden=!r;
+  $("roadReset").textContent=run?"Ölçümü iptal et":"Sonucu gizle";
+  $("testTitle").textContent=sprint?"400 m sprint":"0–200 km/sa testi";
+  $("raceName").textContent=($("roadTrack").selectedOptions?.[0]?.text||"Pist")+" / "+($("weatherSelect").selectedOptions?.[0]?.text||"");
+  $("raceBest").textContent=best?"400 m rekorun   "+fmt(best.time):"İlk rakip  ·  18,00 sn";
+  $("roadStatus").textContent=run?(r.armed?"Hazır. Kalkış için gaz ver.":"Ölçüm sürüyor."):
+    (r?.summary||(best?"Aynı motor, pist ve hava koşullarında kendi rekoruna karşı yarış.":"İlk yarışı bitir, sonra kendi rekorunla yarış. Her motorda ilk finiş ve 20, 16, 12 saniye hedefleri için 750’şer ₺ kazan."))+
+    (!completed&&lastSpeed>.01?" Yeni kalkış için frenle dur.":"");
+  $("roadTrack").disabled=$("weatherSelect").disabled=!!run;
+  $("testLabel").textContent=!run?(completed?"Sonuç":"Yarış"):run.armed?"Hazır":run.t.toFixed(1)+" sn";
   $("testOpen").classList.toggle("active",!!run);
-  for(const [id,key] of [["road100","z100"],["road200","z200"],["road400","q"]])$(id).textContent=fmt(r?.[key]);
+  $("road100").textContent=fmt(r?.z100);
+  $("middleStat").textContent=sprint?"Çıkış hızı":"0–200 km/h";
+  $("road200").textContent=sprint?(r?.q?Math.round(r.exit)+" km/h":"—"):fmt(r?.z200);
+  $("road400").textContent=fmt(r?.q);
+  $("raceHud").hidden=!run&&elapsed>=noticeUntil;
+  $("raceProgress").hidden=!sprint||!run;
+  if(run){
+    const gap=Math.round(r.dist-rival(r));
+    $("raceProgress").value=r.dist;
+    $("raceLeft").textContent=r.armed?"Gaz ver":sprint?Math.ceil(400-r.dist)+" m":"0–200";
+    $("raceDelta").textContent=r.armed?(sprint?"400 m sprint":"Hız testi"):sprint?
+      (gap===0?"Başa baş":Math.abs(gap)+" m "+(gap>0?"öndesin":"geridesin")):fmt(r.z100);
+  }
+}
+function finish(r,success){
+  run=null;completed=r;noticeUntil=elapsed+4;
+  let msg="Test yarım kaldı";
+  if(success){
+    if(r.sprint){
+      const pb=!r.best||r.q<r.best.time;
+      const delta=r.q-(r.best?.time??18);
+      const reward=hooks.finish?.(scene,r,pb)||0;
+      msg=(pb?"Yeni rekor":delta>0?"Geride":"Berabere")+(reward?"  +"+reward+" ₺":"");
+      r.summary=(r.best?"Önceki rekoruna":"18 sn hedefine")+" göre "+Math.abs(delta).toFixed(2)+" sn "+(delta<=0?"hızlısın.":"yavaşsın.")+(reward?" Sprint ödülü +"+reward+" ₺.":"");
+    }else{
+      msg="Hız testi bitti";r.summary=msg;
+    }
+  }else r.summary=msg+".";
+  $("raceLeft").textContent=msg;
+  $("raceDelta").textContent=success?fmt(r.sprint?r.q:r.z200):"";
+  show();
 }
 function tick(dt,s,meta,weather,active){
   if(!active){
-    if(run){completed=run.armed?null:run;run=null;show()}
+    if(run){run=null;completed=null;noticeUntil=0;show()}
     lastSpeed=0;return;
   }
-  if(meta.id!==engineId){engineId=meta.id;run=completed=null;lastSpeed=path=elapsed=0;show()}
+  const key=[meta.id,$("roadTrack").value,weather].join("/");
+  if(key!==scene){
+    scene=key;run=completed=null;path=elapsed=noticeUntil=0;lastSpeed=s.speedMs;show();
+  }
   const v=s.speedMs,prev=lastSpeed;
-  path+=v*dt;elapsed+=dt;lastSpeed=v;
-  if(run){
-    if(run.armed){
-      if(v<.3)run.ready=true;
-      if(run.ready&&v>=.3){run.armed=false;show()}
-    }else{
-      const old=run.dist;
-      run.dist+=(prev+v)*.5*dt;run.t+=dt;
+  path+=(v+prev)*dt/2;elapsed+=dt;lastSpeed=v;
+  if(run&&dt>0){
+    const r=run;
+    if(r.armed && v>.01){r.armed=false;hooks.signal?.("start")}
+    if(!r.armed){
+      const old=r.dist;
+      r.dist+=(prev+v)*.5*dt;r.t+=dt;
       for(const [k,limit] of [["z100",100/3.6],["z200",200/3.6]]){
-        if(run[k]==null&&v>=limit&&prev<limit)run[k]=run.t-dt+dt*(limit-prev)/Math.max(.001,v-prev);
+        if(r[k]==null&&v>=limit&&prev<limit){
+          r[k]=r.t-dt+dt*(limit-prev)/Math.max(.001,v-prev);
+          if(k==="z100")hooks.hundred?.(r[k]);
+        }
       }
-      if(run.q==null&&run.dist>=400)run.q=run.t-dt+dt*(400-old)/Math.max(.001,run.dist-old);
-      if((run.q!=null&&run.z200!=null)||run.t>120||(run.t>3&&v<.3)){completed=run;run=null;show()}
+      if(r.sprint&&r.t>=r.trace.length/10){
+        const fraction=(r.trace.length/10-r.t+dt)/dt;
+        const dist=old+(r.dist-old)*fraction;
+        if(dist<400)r.trace.push(Math.round(dist*100)/100);
+      }
+      if(r.q==null&&r.dist>=400){
+        const f=(400-old)/Math.max(.001,r.dist-old);
+        r.q=r.t-dt+dt*f;
+        r.exit=(prev+(v-prev)*f)*3.6;
+      }
+      if(r.sprint?r.q!=null:r.z200!=null)finish(r,true);
+      else if(r.t>120||(r.t>2&&v<.01))finish(r,false);
     }
   }
-  if(performance.now()-lastDraw>31){
+  if(performance.now()-lastDraw>16){
     lastDraw=performance.now();draw(weather);
     $("roadG").textContent=((v-prev)/Math.max(.001,dt)/9.81).toFixed(2)+" G";
-    if(run)show();
+    if(lastDraw-lastHud>=65&&(run||$("testDialog").open||!$("raceHud").hidden)){
+      lastHud=lastDraw;show();
+    }
   }
 }
-window.EngineRoad={bind,tick};
+window.EngineRoad={bind,tick,launch:()=>!!(run?.armed&&run.sprint)};
 })();

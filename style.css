@@ -1008,3 +1008,71 @@ dialog p {font-size:14px; line-height:1.5; color:#c1ccdd; margin:14px 0;}
 .zoom-bar input {min-width:0}
 .legend {display:flex; justify-content:space-around; margin:9px 0; font-size:11px}
 .pro-tag {top:37px; font-size:8px}
+
+/* 2.3 — Bosphorus sprint */
+[hidden]{display:none!important}
+.top-bar{background:linear-gradient(95deg,#101622,#0b1019)}
+#wide{margin-left:auto;width:34px;padding:0;justify-content:center}
+#wide svg{display:block;width:17px}
+#wide[aria-pressed=true]{background:#71362f;border-color:#ff986d}
+#testOpen{margin-left:0;background:#321e29e6;border-color:#ffac8c;color:#ffd4bd}
+.cockpit.wide{grid-template:"road" minmax(0,1fr) "controls" auto / minmax(0,1fr)}
+.cockpit.wide .mechanics{display:none}
+.asphalt::after{background:linear-gradient(#0810276b,transparent 23%,transparent 55%,#060b15f5)}
+#raceHud{position:absolute;z-index:2;left:50%;transform:translateX(-50%);top:calc(38px + var(--pad));font-size:11px;width:max-content;min-width:min(205px,68%);max-width:96%;background:#0b1425e8;box-shadow:0 3px 12px #080a1433;border:1px solid #ffffff28;border-radius:9px;pointer-events:none;overflow:hidden}
+#raceHud>div{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:6px 10px}
+#raceDelta{font-weight:bold;color:#81efff}
+#raceProgress{display:block;width:100%;height:4px;appearance:none;border:none;accent-color:#ff7a3c}
+#raceProgress::-webkit-progress-bar{background:#ffffff15}
+#raceProgress::-webkit-progress-value{background:linear-gradient(90deg,#f64d36,#ffb468)}
+#overheatBanner,#tractionAlert{top:auto;bottom:32%;font-size:10px}
+#driveGearVal{border-color:#ff864a;color:#ffad79;box-shadow:inset 0 0 14px #f5452426}
+.pro-shift i{height:7px}
+.pro-shift i:nth-child(-n+14).lit{background:#61e6ee;box-shadow:0 0 6px #61e6ee66}
+.mechanics{background:radial-gradient(ellipse at 50% 42%,#28405c,#121e2d 59%,#0b111c 85%)}
+.mechanics::before{opacity:.075;background-size:30px 30px}
+#motorDock::before{content:"";position:absolute;inset:80% 9% 0;border-radius:100%;background:radial-gradient(ellipse,#040812a6,transparent 68%);pointer-events:none}
+#motorDock canvas{position:relative}
+#liveLayout{display:flex;align-items:center;gap:7px}
+#liveLayout::before{content:"";width:3px;height:12px;transform:skew(-16deg);background:#ff7545;box-shadow:5px 0 #b04d33;margin-right:5px}
+.console{background:linear-gradient(#121a27,#0c1018)}
+.pro-modes button{padding:0}
+.pro-modes button.active{box-shadow:inset 0 -2px #ff763d;background:linear-gradient(#63342177,#361f1d);color:#ffb085}
+.feet .gas-btn{background:linear-gradient(116deg,#ff9c53,#ff6323 66%,#e84013);box-shadow:inset 0 2px 0 #ffdcad66,0 3px 18px #ff55151f}
+.gas-btn.pressed svg{animation:push .45s alternate infinite}
+@keyframes push{to{transform:translateX(6px)}}
+dialog{max-height:88dvh;overflow:auto;background:linear-gradient(145deg,#1a2739,#0d141f)}
+dialog h2{margin:6px 0 16px;font-size:24px;letter-spacing:-.8px}
+.raceKicker{color:#ff9868;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;font-size:11px}
+#raceBest{color:#70e9ff;font-weight:700;font-size:15px}
+.road-times{border-radius:10px;overflow:hidden}
+#roadReset{margin-bottom:0}
+#settings label{display:flex;align-items:center;justify-content:space-between;margin:16px 0;font-size:14px}
+#settings input{width:55%;accent-color:#ff7035}
+#settings input[type=checkbox]{width:21px;height:21px}
+#settings p{font-size:12px}
+#settings .actions{margin-bottom:0}
+@media(pointer:coarse){.keys{display:none}}
+@media(max-width:410px),(orientation:landscape) and (max-width:830px){
+  .route{gap:4px;left:7px;right:7px}
+  .route select,.route button{padding-left:7px;font-size:11px}
+  .route select{padding-right:20px;background-position:right 5px center}
+  #testOpen{padding-inline:7px;gap:3px}
+  #wide{width:31px;padding:0}
+}
+@media(max-height:660px){
+  #raceHud{top:36px;font-size:10px}
+  #raceHud>div{padding:4px 7px}
+  #tractionAlert,#overheatBanner{bottom:32%;left:78%;padding:3px 6px}
+  #overheatBanner{left:50%}
+}
+@media(max-width:359px),(orientation:landscape) and (max-width:740px){
+  #testOpen svg{display:none}
+  .route select,.route button{font-size:10px;padding-left:4px}
+}
+@media(orientation:landscape) and (max-width:660px){
+  .cockpit{grid-template-columns:minmax(286px,1.2fr) minmax(0,1fr)}
+  .route{left:4px;right:4px;gap:2px}
+  .manual button:first-child{font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){.gas-btn.pressed svg{animation:none}}

@@ -1,12 +1,13 @@
-const CACHE_NAME = "engine-evolution-v2.2.0";
+const CACHE_NAME = "engine-evolution-v2.3.0";
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
-  "./?v=2.2.0",
-  "./style.css?v=2.2.0",
-  "./script.js?v=2.2.0",
-  "./engine3d.js?v=2.2.0",
-  "./road.js?v=2.2.0",
+  "./?v=2.3.0",
+  "./style.css?v=2.3.0",
+  "./script.js?v=2.3.0",
+  "./engine3d.js?v=2.3.0",
+  "./road.js?v=2.3.0",
+  "./sound.js?v=2.3.0",
   "./manifest.json"
 ];
 
